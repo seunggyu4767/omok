@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오목</title>
+<style>
+  :root {
+    --bg: #1b1712;
+    --panel: #26201a;
+    --line: #3a3128;
+    --text: #efe6d8;
+    --muted: #a89a86;
+    --accent: #e0a64a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: radial-gradient(ellipse at 30% 20%, #2a2219 0%, var(--bg) 60%); color: var(--text);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
+  .wrap { min-height: 100%; display: flex; align-items: center; justify-content: center; gap: 28px; padding: 20px; flex-wrap: wrap; }
+  .board-box { position: relative; }
+  canvas { display: block; border-radius: 6px; box-shadow: 0 24px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.04); cursor: pointer; touch-action: manipulation; }
+  .side { width: 270px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+  h1 { margin: 0 0 4px; font-size: 30px; letter-spacing: 6px; font-weight: 800; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  label.t { display: block; font-size: 12px; color: var(--muted); margin: 14px 0 6px; letter-spacing: 1px; }
+  .seg { display: flex; background: #1c1814; border: 1px solid var(--line); border-radius: 9px; padding: 3px; }
+  .seg button { flex: 1; white-space: nowrap; background: none; border: 0; color: var(--muted); padding: 8px 4px; border-radius: 6px; font: inherit; font-size: 12.5px; cursor: pointer; }
+  .seg button.on { background: #3b3126; color: var(--text); font-weight: 600; }
+  .btns { display: flex; gap: 8px; margin-top: 20px; }
+  .btn { flex: 1; padding: 11px; border-radius: 9px; border: 1px solid var(--line); background: #312920; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+  .btn.main { background: var(--accent); color: #23190b; border-color: var(--accent); font-weight: 700; }
+  .btn:hover { filter: brightness(1.1); }
+  .status { margin-top: 20px; padding: 14px; border-radius: 10px; background: #1c1814; border: 1px solid var(--line); display: flex; align-items: center; gap: 12px; min-height: 58px; }
+  .dot { width: 22px; height: 22px; border-radius: 50%; flex: none; }
+  .dot.b { background: radial-gradient(circle at 35% 30%, #666, #0b0b0b 70%); }
+  .dot.w { background: radial-gradient(circle at 35% 30%, #fff, #cfcac2 75%); }
+  .status .msg { font-size: 15px; font-weight: 600; }
+  .status .small { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  #modeSeg { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+  .online { margin-top: 10px; padding: 12px; border-radius: 10px; background: #1c1814; border: 1px solid var(--line); }
+  .online .btn { margin: 0; width: 100%; }
+  .join { display: flex; gap: 6px; margin-top: 8px; }
+  .join input { flex: 1; min-width: 0; background: #2a231c; border: 1px solid var(--line); color: var(--text); border-radius: 9px; padding: 0 10px; font: inherit; font-size: 16px; letter-spacing: 4px; text-align: center; }
+  .join .btn { width: auto; flex: none; padding: 10px 16px; }
+  .code { font-size: 13px; color: var(--muted); }
+  .code b { font-size: 26px; color: var(--accent); letter-spacing: 6px; margin-left: 8px; }
+  .onstate { font-size: 12px; color: var(--muted); margin: 6px 0 10px; line-height: 1.5; }
+  .info { margin-top: 12px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+  .hint-bar { position: absolute; left: 50%; bottom: -38px; transform: translateX(-50%); font-size: 13px; color: #9fe3b0; background: rgba(20,30,22,.85);
+    border: 1px solid rgba(120,220,150,.25); padding: 5px 12px; border-radius: 20px; white-space: nowrap; display: none; }
+  .ai-led { position: fixed; right: 10px; bottom: 10px; width: 6px; height: 6px; border-radius: 50%; background: #3a3128; transition: background .2s; }
+  .ai-led.on { background: #5ee08a; box-shadow: 0 0 8px #5ee08a; }
+  .toast { position: fixed; left: 50%; top: 18px; transform: translate(-50%, -20px); opacity: 0; transition: all .25s; background: #111; color: #ddd; padding: 7px 14px; border-radius: 8px; font-size: 13px; pointer-events: none; }
+  .toast.show { opacity: .9; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="board-box">
+    <canvas id="cv"></canvas>
+    <div class="hint-bar" id="hintBar"></div>
+  </div>
+  <div class="side">
+    <h1>五目</h1>
+    <div class="sub">오목 · 15×15</div>
+
+    <label class="t">대국 모드</label>
+    <div class="seg" id="modeSeg">
+      <button data-v="pvp" class="on">2인</button>
+      <button data-v="online">온라인 대전</button>
+      <button data-v="ai-white">AI전 (나 흑)</button>
+      <button data-v="ai-black">AI전 (나 백)</button>
+    </div>
+    <div class="online" id="online" hidden>
+      <div id="onLobby">
+        <button class="btn main" id="hostBtn">방 만들기</button>
+        <div class="join">
+          <input id="codeIn" maxlength="4" inputmode="numeric" placeholder="방 코드" autocomplete="off">
+          <button class="btn" id="joinBtn">참가</button>
+        </div>
+        <div class="onstate" id="lobbyState" style="margin-bottom:0">같은 주소로 접속한 친구와 4자리 방 코드로 대전해요.</div>
+      </div>
+      <div id="onRoom" hidden>
+        <div class="code">방 코드<b id="codeOut"></b></div>
+        <div class="onstate" id="onState"></div>
+        <button class="btn" id="leaveBtn">나가기</button>
+      </div>
+    </div>
+
+    <label class="t">규칙</label>
+    <div class="seg" id="ruleSeg">
+      <button data-v="renju" class="on">렌주</button>
+      <button data-v="33">쌍삼 금지</button>
+      <button data-v="free">자유</button>
+    </div>
+
+    <div class="btns">
+      <button class="btn main" id="newBtn">새 게임</button>
+      <button class="btn" id="undoBtn">무르기</button>
+    </div>
+
+    <div class="status">
+      <div class="dot b" id="turnDot"></div>
+      <div>
+        <div class="msg" id="msg">흑 차례</div>
+        <div class="small" id="small">1수째</div>
+      </div>
+    </div>
+    <div class="info" id="ruleInfo"></div>
+  </div>
+</div>
+<div class="ai-led" id="led"></div>
+<div class="toast" id="toast"></div>
+
+<script id="engine-src" type="text/plain">
+var Engine = (function () {
+  'use strict';
+  var N = 15, SZ = 225;
+  var DX = [1, 0, 1, 1], DY = [0, 1, 1, -1];
+  // 모양 코드
+  var NONE = 0, S2 = 1, L2 = 2, S3 = 3, L3 = 4, S4 = 5, L4 = 6, DF = 7, FIVE = 8, OVER = 9;
+  var POW = [1, 3, 9, 27, 81, 243, 729, 2187, 6561, 19683];
+  var KEYS = 59049;
+  var memo = [new Int8Array(KEYS).fill(-1), new Int8Array(KEYS).fill(-1)]; // [자유, 정확히5(렌주 흑)]
+
+  // ---------- 한 줄 패턴 분석 (중심 ±5칸, 0=빈칸 1=내돌 2=막힘) ----------
+  function runLen(a) {
+    var n = 1, i;
+    for (i = 4; i >= 0 && a[i] === 1; i--) n++;
+    for (i = 6; i <= 10 && a[i] === 1; i++) n++;
+    return n;
+  }
+  function encode(a) {
+    var k = 0;
+    for (var j = 0; j < 10; j++) k += a[j < 5 ? j : j + 1] * POW[j];
+    return k;
+  }
+  function shapeOf(key, ex) {
+    var m = memo[ex], r = m[key];
+    if (r >= 0) return r;
+    var a = new Array(11), i, j;
+    for (j = 0; j < 10; j++) a[j < 5 ? j : j + 1] = Math.floor(key / POW[j]) % 3;
+    a[5] = 1;
+    var n = runLen(a);
+    if (n >= 5) r = (ex && n > 5) ? OVER : FIVE;
+    else {
+      var s1 = -1, s2 = -1, cnt = 0;
+      for (i = 1; i <= 9; i++) {
+        if (i === 5 || a[i] !== 0) continue;
+        a[i] = 1; var L = runLen(a); a[i] = 0;
+        if (ex ? L === 5 : L >= 5) { cnt++; if (s1 < 0) s1 = i; else s2 = i; }
+      }
+      if (cnt >= 2) r = (cnt === 2 && s2 - s1 === 5) ? L4 : DF;
+      else if (cnt === 1) r = S4;
+      else {
+        var b = NONE;
+        for (i = 1; i <= 9; i++) {
+          if (i === 5 || a[i] !== 0) continue;
+          a[i] = 1; var s = shapeOf(encode(a), ex); a[i] = 0;
+          var v = s === L4 ? L3 : s === DF ? (ex ? S3 : L3) : s === S4 ? S3 : s === L3 ? L2 : s === S3 ? S2 : NONE;
+          if (v > b) b = v;
+        }
+        r = b;
+      }
+    }
+    m[key] = r;
+    return r;
+  }
+  function lineKey(bd, p, d, c) {
+    var x = p % N, y = (p / N) | 0, dx = DX[d], dy = DY[d], k = 0, j = 0;
+    for (var t = -5; t <= 5; t++) {
+      if (t === 0) continue;
+      var nx = x + dx * t, ny = y + dy * t, v;
+      if (nx < 0 || nx >= N || ny < 0 || ny >= N) v = 2;
+      else { var b = bd[ny * N + nx]; v = b === 0 ? 0 : (b === c ? 1 : 2); }
+      k += v * POW[j++];
+    }
+    return k;
+  }
+  function exactFor(rule, c) { return (rule === 'renju' && c === 1) ? 1 : 0; }
+  function inB(x, y) { return x >= 0 && x < N && y >= 0 && y < N; }
+
+  // ---------- 금수 판정 ----------
+  function forbidden(bd, p, c, rule, depth) {
+    if (rule === 'free') return false;
+    if (rule === 'renju' && c !== 1) return false;
+    if (depth === undefined) depth = 2;
+    var ex = exactFor(rule, c), fives = 0, over = 0, fours = 0, l3 = [], d, s;
+    for (d = 0; d < 4; d++) {
+      s = shapeOf(lineKey(bd, p, d, c), ex);
+      if (s === FIVE) fives++;
+      else if (s === OVER) over++;
+      else if (s === L4 || s === S4) fours++;
+      else if (s === DF) fours += 2;
+      else if (s === L3) l3.push(d);
+    }
+    if (fives) return false;
+    if (rule === '33') return l3.length >= 2;
+    if (over || fours >= 2) return true;
+    if (l3.length < 2) return false;
+    // 렌주: 진짜 열린 3인지 확인 (열린 4로 만들 수 있는 자리가 금수가 아니어야 함)
+    bd[p] = c;
+    var real = 0, x = p % N, y = (p / N) | 0;
+    for (var i = 0; i < l3.length; i++) {
+      d = l3[i];
+      for (var t = -4; t <= 4; t++) {
+        if (t === 0) continue;
+        var nx = x + DX[d] * t, ny = y + DY[d] * t;
+        if (!inB(nx, ny)) continue;
+        var q = ny * N + nx;
+        if (bd[q] !== 0) continue;
+        if (shapeOf(lineKey(bd, q, d, c), ex) === L4 && (depth <= 0 || !forbidden(bd, q, c, rule, depth - 1))) { real++; break; }
+      }
+    }
+    bd[p] = 0;
+    return real >= 2;
+  }
+
+  // ---------- 탐색용 상태 (모양 증분 갱신) ----------
+  var SC_FIVE = 100000, SC_WIN4 = 20000, SC_43 = 10000, SC_33 = 5000;
+  function State(board, rule) {
+    this.rule = rule;
+    this.bd = new Int8Array(SZ);
+    this.shp = [null, new Int8Array(SZ * 4), new Int8Array(SZ * 4)];
+    this.near = new Int8Array(SZ);
+    this.ex = [0, exactFor(rule, 1), exactFor(rule, 2)];
+    var p, d;
+    for (p = 0; p < SZ; p++) { this.bd[p] = board[p]; if (board[p]) this.addNear(p, 1); }
+    for (p = 0; p < SZ; p++) if (!this.bd[p]) for (d = 0; d < 4; d++) this.calc(p, d);
+  }
+  State.prototype.addNear = function (p, v) {
+    var x = p % N, y = (p / N) | 0;
+    for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++) {
+      if (inB(x + dx, y + dy)) this.near[(y + dy) * N + x + dx] += v;
+    }
+  };
+  State.prototype.calc = function (p, d) {
+    this.shp[1][p * 4 + d] = shapeOf(lineKey(this.bd, p, d, 1), this.ex[1]);
+    this.shp[2][p * 4 + d] = shapeOf(lineKey(this.bd, p, d, 2), this.ex[2]);
+  };
+  State.prototype.updLine = function (p, d) {
+    var x = p % N, y = (p / N) | 0;
+    for (var t = -5; t <= 5; t++) {
+      if (t === 0) continue;
+      var nx = x + DX[d] * t, ny = y + DY[d] * t;
+      if (!inB(nx, ny)) continue;
+      var q = ny * N + nx;
+      if (!this.bd[q]) this.calc(q, d);
+    }
+  };
+  State.prototype.place = function (p, c) {
+    this.bd[p] = c; this.addNear(p, 1);
+    for (var d = 0; d < 4; d++) { this.shp[1][p * 4 + d] = 0; this.shp[2][p * 4 + d] = 0; this.updLine(p, d); }
+  };
+  State.prototype.unplace = function (p) {
+    this.bd[p] = 0; this.addNear(p, -1);
+    for (var d = 0; d < 4; d++) { this.calc(p, d); this.updLine(p, d); }
+  };
+  // 해당 칸에 c가 둘 때 가치. -1 = 금수
+  State.prototype.cellScore = function (p, c) {
+    var a = this.shp[c], o = p * 4, five = 0, over = 0, l4 = 0, df = 0, s4 = 0, l3 = 0, s3 = 0, l2 = 0, s2 = 0;
+    for (var d = 0; d < 4; d++) {
+      switch (a[o + d]) {
+        case FIVE: five++; break; case OVER: over++; break; case DF: df++; break;
+        case L4: l4++; break; case S4: s4++; break; case L3: l3++; break;
+        case S3: s3++; break; case L2: l2++; break; case S2: s2++; break;
+      }
+    }
+    if (five) return SC_FIVE;
+    var rule = this.rule;
+    if (rule === 'renju' && c === 1) {
+      if (over || df || l4 + s4 >= 2) return -1;
+      if (l3 >= 2 && forbidden(this.bd, p, c, rule, 2)) return -1;
+    } else if (rule === '33' && l3 >= 2) return -1;
+    if (l4 || df || s4 >= 2) return SC_WIN4;
+    if (s4 && l3) return SC_43;
+    if (l3 >= 2) return SC_33;
+    var x = p % N, y = (p / N) | 0;
+    return s4 * 900 + l3 * 1100 + s3 * 130 + l2 * 110 + s2 * 15 + 7 - Math.max(Math.abs(x - 7), Math.abs(y - 7)) * 0.5;
+  };
+  State.prototype.hasFour = function (p, c) {
+    var a = this.shp[c], o = p * 4;
+    for (var d = 0; d < 4; d++) { var s = a[o + d]; if (s === S4 || s === L4 || s === DF) return true; }
+    return false;
+  };
+  // p를 지나는 줄에서 c의 오목 완성 칸들
+  State.prototype.fivesAround = function (p, c, out) {
+    var x = p % N, y = (p / N) | 0, a = this.shp[c];
+    for (var d = 0; d < 4; d++) for (var t = -4; t <= 4; t++) {
+      if (t === 0) continue;
+      var nx = x + DX[d] * t, ny = y + DY[d] * t;
+      if (!inB(nx, ny)) continue;
+      var q = ny * N + nx;
+      if (!this.bd[q] && a[q * 4 + d] === FIVE && out.indexOf(q) < 0) out.push(q);
+    }
+    return out;
+  };
+  State.prototype.isFiveCell = function (p, c) {
+    var a = this.shp[c], o = p * 4;
+    return a[o] === FIVE || a[o + 1] === FIVE || a[o + 2] === FIVE || a[o + 3] === FIVE;
+  };
+
+  // ---------- VCF (연속 4로 이기기) ----------
+  var vcfNodes = 0, vcfLimit = 0;
+  function vcf(st, c, depth) {
+    if (++vcfNodes > vcfLimit) return -1;
+    var opp = 3 - c, oppFive = [], p;
+    for (p = 0; p < SZ; p++) {
+      if (st.bd[p] || !st.near[p]) continue;
+      if (st.isFiveCell(p, c)) return p;
+      if (st.isFiveCell(p, opp)) oppFive.push(p);
+    }
+    if (oppFive.length >= 2) return -1;
+    var cands;
+    if (oppFive.length === 1) cands = oppFive;
+    else { cands = []; for (p = 0; p < SZ; p++) if (!st.bd[p] && st.near[p] && st.hasFour(p, c)) cands.push(p); }
+    for (var i = 0; i < cands.length; i++) {
+      p = cands[i];
+      if (!st.hasFour(p, c)) continue;
+      var sc = st.cellScore(p, c);
+      if (sc < 0) continue;
+      if (sc >= SC_WIN4) return p;
+      if (depth <= 0) continue;
+      st.place(p, c);
+      var fv = st.fivesAround(p, c, []);
+      var win = false;
+      if (fv.length >= 2) win = true;
+      else if (fv.length === 1) {
+        var b = fv[0];
+        if (st.cellScore(b, opp) < 0) win = true; // 상대가 금수라 못 막음
+        else {
+          st.place(b, opp);
+          if (vcf(st, c, depth - 1) >= 0) win = true;
+          st.unplace(b);
+        }
+      }
+      st.unplace(p);
+      if (win) return p;
+      if (vcfNodes > vcfLimit) return -1;
+    }
+    return -1;
+  }
+  function runVcf(st, c, depth, limit) { vcfNodes = 0; vcfLimit = limit; return vcf(st, c, depth); }
+
+  // ---------- 알파베타 탐색 ----------
+  var WIN = 10000000, TIMEOUT = {}, deadline = 0, nodes = 0;
+  function now() { return (typeof performance !== 'undefined' ? performance : Date).now(); }
+
+  function analyze(st, c) {
+    var opp = 3 - c, list = [], myMax = 0, opMax = 0, sumMy = 0, sumOp = 0, myFive = -1, opFives = [], myWin4 = -1;
+    for (var p = 0; p < SZ; p++) {
+      if (st.bd[p] || !st.near[p]) continue;
+      var m = st.cellScore(p, c), o = st.cellScore(p, opp);
+      if (m >= SC_FIVE && myFive < 0) myFive = p;
+      if (o >= SC_FIVE) opFives.push(p);
+      if (m >= SC_WIN4 && myWin4 < 0) myWin4 = p;
+      if (m > myMax) myMax = m;
+      if (o > opMax) opMax = o;
+      if (m > 0) sumMy += Math.min(m, 3000);
+      if (o > 0) sumOp += Math.min(o, 3000);
+      list.push({ p: p, m: m, o: o, k: (m < 0 ? -1e9 : m + Math.max(o, 0) * 0.85) });
+    }
+    return { list: list, myMax: myMax, opMax: opMax, sumMy: sumMy, sumOp: sumOp, myFive: myFive, opFives: opFives, myWin4: myWin4 };
+  }
+  function staticEval(A) {
+    var ev = A.myMax - A.opMax * 0.55 + 0.12 * (A.sumMy - A.sumOp);
+    return ev;
+  }
+  function negamax(st, c, depth, alpha, beta, ply) {
+    if ((++nodes & 511) === 0 && now() > deadline) throw TIMEOUT;
+    var A = analyze(st, c), moves, forced = false;
+    if (A.myFive >= 0) return WIN - ply;
+    if (A.opFives.length >= 2) return -(WIN - ply - 1);
+    if (A.opFives.length === 1) {
+      var f = A.opFives[0];
+      if (st.cellScore(f, c) < 0) return -(WIN - ply - 1);
+      moves = [f]; forced = true;
+    } else {
+      if (A.myWin4 >= 0) return WIN - ply - 2;
+      if (depth <= 0 || A.list.length === 0) return staticEval(A);
+      A.list.sort(function (a, b) { return b.k - a.k; });
+      var K = ply < 2 ? 12 : ply < 4 ? 9 : 7;
+      moves = [];
+      for (var i = 0; i < A.list.length && moves.length < K; i++) if (A.list[i].m >= 0) moves.push(A.list[i].p);
+      if (!moves.length) return -(WIN - ply - 1);
+    }
+    var best = -Infinity;
+    var nd = (forced && ply < 30) ? depth : depth - 1;
+    for (var j = 0; j < moves.length; j++) {
+      st.place(moves[j], c);
+      var v;
+      try { v = -negamax(st, 3 - c, nd, -beta, -alpha, ply + 1); }
+      finally { st.unplace(moves[j]); }
+      if (v > best) best = v;
+      if (v > alpha) alpha = v;
+      if (alpha >= beta) break;
+    }
+    return best;
+  }
+
+  function think(board, c, rule, timeMs) {
+    var t0 = now();
+    deadline = t0 + (timeMs || 1000);
+    nodes = 0;
+    var st = new State(board, rule), opp = 3 - c, stones = 0, p;
+    for (p = 0; p < SZ; p++) if (board[p]) stones++;
+    if (stones === 0) return { move: 112, reason: 'open', score: 0, depth: 0 };
+    var A = analyze(st, c);
+    if (A.myFive >= 0) return { move: A.myFive, reason: 'five', score: WIN, depth: 1 };
+    if (A.opFives.length) return { move: A.opFives[0], reason: 'block', score: A.opFives.length > 1 ? -WIN : 0, depth: 1 };
+    if (A.myWin4 >= 0) return { move: A.myWin4, reason: 'win4', score: WIN, depth: 3 };
+    var v = runVcf(st, c, 16, 30000);
+    if (v >= 0) return { move: v, reason: 'vcf', score: WIN, depth: 0 };
+
+    A.list.sort(function (a, b) { return b.k - a.k; });
+    var root = [];
+    for (var i = 0; i < A.list.length && root.length < 24; i++) if (A.list[i].m >= 0) root.push(A.list[i].p);
+    if (!root.length) return { move: -1, reason: 'none', score: -WIN, depth: 0 };
+
+    // 상대의 VCF(필승 연속 4) 막기
+    var reason = 'search';
+    var ov = runVcf(st, opp, 14, 20000);
+    if (ov >= 0) {
+      if (root.indexOf(ov) < 0) root.unshift(ov);
+      var safe = [];
+      for (i = 0; i < root.length; i++) {
+        st.place(root[i], c);
+        var r = runVcf(st, opp, 14, 6000);
+        st.unplace(root[i]);
+        if (r < 0) safe.push(root[i]);
+        if (now() > deadline - (timeMs || 1000) * 0.4) break;
+      }
+      if (safe.length) { root = safe; reason = 'defend'; }
+    }
+    if (root.length > 14) root.length = 14;
+
+    var bestMove = root[0], bestScore = -Infinity, doneDepth = 0;
+    for (var depth = 1; depth <= 12; depth++) {
+      var curBest = -1, curScore = -Infinity, alpha = -Infinity, beta = Infinity;
+      try {
+        for (i = 0; i < root.length; i++) {
+          st.place(root[i], c);
+          var sc;
+          try { sc = -negamax(st, opp, depth - 1, -beta, -alpha, 1); }
+          finally { st.unplace(root[i]); }
+          if (sc > curScore) { curScore = sc; curBest = root[i]; }
+          if (sc > alpha) alpha = sc;
+        }
+      } catch (e) {
+        if (e !== TIMEOUT) throw e;
+        break;
+      }
+      bestMove = curBest; bestScore = curScore; doneDepth = depth;
+      var idx = root.indexOf(bestMove); root.splice(idx, 1); root.unshift(bestMove);
+      if (Math.abs(bestScore) > WIN / 2) break;
+      if (now() - t0 > (timeMs || 1000) * 0.45) break;
+    }
+    if (bestScore > WIN / 2) reason = 'winline';
+    return { move: bestMove, reason: reason, score: bestScore, depth: doneDepth, nodes: nodes };
+  }
+
+  // ---------- 화면에서 쓰는 도우미 ----------
+  function winLine(board, p, c, rule) {
+    var x = p % N, y = (p / N) | 0, ex = exactFor(rule, c);
+    for (var d = 0; d < 4; d++) {
+      var cells = [p];
+      for (var s = -1; s <= 1; s += 2) for (var t = 1; ; t++) {
+        var nx = x + DX[d] * t * s, ny = y + DY[d] * t * s;
+        if (!inB(nx, ny) || board[ny * N + nx] !== c) break;
+        cells.push(ny * N + nx);
+      }
+      if (ex ? cells.length === 5 : cells.length >= 5) return cells;
+    }
+    return null;
+  }
+  function isForbidden(board, p, c, rule) {
+    var bd = new Int8Array(board);
+    return forbidden(bd, p, c, rule, 2);
+  }
+
+  return { think: think, winLine: winLine, isForbidden: isForbidden, N: N };
+})();
+
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var SRC = document.getElementById('engine-src').textContent;
+  var Engine = new Function(SRC + '\nreturn Engine;')();
+  var N = 15, LETTERS = 'ABCDEFGHIJKLMNO';
+
+  // ---------- AI 워커 ----------
+  var worker = null;
+  try {
+    var glue = '\nself.onmessage=function(e){var d=e.data;var r=Engine.think(d.board,d.color,d.rule,d.time);r.id=d.id;self.postMessage(r);};';
+    worker = new Worker(URL.createObjectURL(new Blob([SRC + glue], { type: 'text/javascript' })));
+    worker.onmessage = function (e) { onAI(e.data); };
+    worker.onerror = function () { worker = null; };
+  } catch (e) { worker = null; }
+
+  var reqId = 0, pending = null;
+  function askAI(purpose, time) {
+    var id = ++reqId;
+    pending = { id: id, purpose: purpose, moveNo: moves.length };
+    var msg = { id: id, board: Array.from(board), color: turn(), rule: rule, time: time };
+    if (worker) worker.postMessage(msg);
+    else setTimeout(function () { var r = Engine.think(msg.board, msg.color, msg.rule, msg.time); r.id = id; onAI(r); }, 30);
+  }
+
+  // ---------- 게임 상태 ----------
+  var board = new Int8Array(N * N), moves = [], over = false, winCells = null;
+  var mode = 'pvp', rule = 'renju';
+  var hintOn = false, hint = null, thinking = false, hover = -1, forbidCache = null;
+
+  function turn() { return moves.length % 2 === 0 ? 1 : 2; }
+  function aiColor() { return mode === 'ai-white' ? 2 : mode === 'ai-black' ? 1 : 0; }
+  function isHumanTurn() {
+    if (mode === 'online') return net.connected && turn() === net.myColor;
+    return turn() !== aiColor();
+  }
+  function coord(p) { return LETTERS[p % N] + (N - ((p / N) | 0)); }
+
+  function newGame() {
+    board = new Int8Array(N * N); moves = []; over = false; winCells = null; hint = null; reqId++;
+    afterChange();
+  }
+
+  function play(p) {
+    if (over || board[p]) return false;
+    var c = turn();
+    board[p] = c;
+    var line = Engine.winLine(board, p, c, rule);
+    board[p] = 0;
+    if (!line && Engine.isForbidden(board, p, c, rule)) {
+      toast('금수 자리입니다');
+      return false;
+    }
+    board[p] = c;
+    moves.push(p);
+    if (line) { over = true; winCells = line; }
+    else if (moves.length === N * N) over = true;
+    afterChange();
+    return true;
+  }
+
+  function undo() {
+    if (mode === 'online') { toast('온라인 대전에서는 무르기를 할 수 없어요'); return; }
+    if (!moves.length) return;
+    reqId++; thinking = false;
+    if (!aiColor()) board[moves.pop()] = 0;
+    else {
+      // AI 대전: 내 차례가 될 때까지 되돌림
+      do { board[moves.pop()] = 0; } while (moves.length && turn() === aiColor());
+    }
+    over = false; winCells = null;
+    afterChange();
+  }
+
+  function afterChange() {
+    hint = null; forbidCache = null; thinking = false;
+    updateStatus();
+    if (!over) {
+      if (aiColor() && turn() === aiColor()) {
+        thinking = true; updateStatus();
+        askAI('move', 1600);
+      } else if (hintOn && isHumanTurn()) {
+        askAI('hint', 1200);
+      }
+    }
+    updateHintBar();
+    draw();
+  }
+
+  function onAI(r) {
+    if (!pending || r.id !== pending.id || r.id !== reqId) return;
+    var purpose = pending.purpose;
+    pending = null;
+    if (r.move < 0) return;
+    if (purpose === 'move') {
+      thinking = false;
+      setTimeout(function () { play(r.move); }, 120);
+    } else if (purpose === 'hint' && hintOn) {
+      hint = r;
+      updateHintBar();
+      draw();
+    }
+  }
+
+  var REASONS = {
+    open: '첫 수 · 천원', five: '오목 완성!', block: '반드시 막아야 함', win4: '필승 (열린 4 / 4-4)',
+    vcf: '필승 연속 4 (VCF)', winline: '필승 수순 발견', defend: '상대 필승 수순 차단', search: '최선 수'
+  };
+  function updateHintBar() {
+    var el = document.getElementById('hintBar');
+    if (!hintOn || over || !isHumanTurn()) { el.style.display = 'none'; return; }
+    el.style.display = 'block';
+    if (!hint) { el.textContent = 'AI 분석 중…'; return; }
+    var t = 'AI 추천 ' + coord(hint.move) + ' · ' + (REASONS[hint.reason] || '최선 수');
+    if (hint.reason === 'search' || hint.reason === 'defend') t += ' (깊이 ' + hint.depth + ')';
+    if (hint.score < -5000000) t += ' · 불리';
+    el.textContent = t;
+  }
+
+  function updateStatus() {
+    var c = turn(), msg = document.getElementById('msg'), small = document.getElementById('small'), dot = document.getElementById('turnDot');
+    var name = function (col) { return col === 1 ? '흑' : '백'; };
+    if (over) {
+      if (winCells) {
+        var w = board[moves[moves.length - 1]];
+        dot.className = 'dot ' + (w === 1 ? 'b' : 'w');
+        msg.textContent = name(w) + ' 승리!';
+        if (aiColor()) msg.textContent = (w === aiColor() ? 'AI 승리' : '당신의 승리!') + ' (' + name(w) + ')';
+        if (mode === 'online') msg.textContent = (w === net.myColor ? '승리!' : '패배') + ' (' + name(w) + ')';
+      } else { msg.textContent = '무승부'; }
+      small.textContent = moves.length + '수 · 새 게임을 눌러주세요';
+      return;
+    }
+    dot.className = 'dot ' + (c === 1 ? 'b' : 'w');
+    msg.textContent = thinking ? 'AI 생각 중…' : name(c) + ' 차례';
+    if (mode === 'online') {
+      if (!net.connected) msg.textContent = '상대를 기다리는 중';
+      else msg.textContent = (c === net.myColor ? '내 차례' : '상대 차례') + ' (' + name(c) + ')';
+    }
+    small.textContent = (moves.length + 1) + '수째' + (moves.length ? ' · 직전 ' + coord(moves[moves.length - 1]) : '');
+  }
+
+  var RULE_INFO = {
+    renju: '렌주룰: 흑은 3-3, 4-4, 6목 이상(장목)이 금수입니다. 백은 제한 없음. 금수 자리는 × 로 표시됩니다.',
+    '33': '쌍삼 금지: 흑·백 모두 열린 3을 두 개 동시에 만드는 수(3-3)를 둘 수 없습니다.',
+    free: '자유룰: 금수 없이 5개 이상 이으면 승리합니다.'
+  };
+
+  // ---------- 그리기 ----------
+  var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  var S = 600, M = 0, G = 0, dpr = 1;
+  function resize() {
+    var avail = Math.min(window.innerWidth - 40, window.innerHeight - 80, 760);
+    if (window.innerWidth > 900) avail = Math.min(window.innerWidth - 360, window.innerHeight - 80, 760);
+    S = Math.max(320, Math.floor(avail));
+    dpr = window.devicePixelRatio || 1;
+    cv.width = S * dpr; cv.height = S * dpr; cv.style.width = S + 'px'; cv.style.height = S + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    G = S / (N + 1); M = G;
+    draw();
+  }
+  function px(i) { return M + i * G; }
+
+  function forbiddenCells() {
+    if (forbidCache) return forbidCache;
+    forbidCache = [];
+    var c = turn();
+    if (over || rule === 'free' || (rule === 'renju' && c !== 1) || !isHumanTurn()) return forbidCache;
+    var arr = Array.from(board);
+    for (var p = 0; p < N * N; p++) {
+      if (arr[p]) continue;
+      arr[p] = c;
+      var win = Engine.winLine(arr, p, c, rule);
+      arr[p] = 0;
+      if (!win && Engine.isForbidden(arr, p, c, rule)) forbidCache.push(p);
+    }
+    return forbidCache;
+  }
+
+  function stone(x, y, c, alpha) {
+    var r = G * 0.46;
+    ctx.save();
+    ctx.globalAlpha = alpha == null ? 1 : alpha;
+    if (alpha == null) {
+      ctx.beginPath(); ctx.arc(x + r * 0.12, y + r * 0.16, r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill();
+    }
+    var g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+    if (c === 1) { g.addColorStop(0, '#6b6b6b'); g.addColorStop(0.45, '#222'); g.addColorStop(1, '#050505'); }
+    else { g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, '#ecE8e0'); g.addColorStop(1, '#bdb6aa'); }
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+    ctx.restore();
+  }
+
+  var pulse = 0;
+  function draw() {
+    // 판
+    var g = ctx.createLinearGradient(0, 0, S, S);
+    g.addColorStop(0, '#e2b469'); g.addColorStop(0.5, '#d9a75a'); g.addColorStop(1, '#c99549');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+    // 나뭇결
+    ctx.save(); ctx.globalAlpha = 0.07; ctx.strokeStyle = '#6b4314';
+    for (var k = 0; k < 26; k++) {
+      ctx.beginPath(); var yy = (k / 26) * S + Math.sin(k * 3.1) * 6;
+      ctx.moveTo(0, yy); ctx.bezierCurveTo(S * 0.3, yy + 8, S * 0.6, yy - 8, S, yy + 3); ctx.lineWidth = 1 + (k % 3); ctx.stroke();
+    }
+    ctx.restore();
+    // 선
+    ctx.strokeStyle = 'rgba(40,24,6,.85)'; ctx.lineWidth = 1;
+    for (var i = 0; i < N; i++) {
+      ctx.beginPath(); ctx.moveTo(px(0), px(i) + 0.5); ctx.lineTo(px(N - 1), px(i) + 0.5); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(px(i) + 0.5, px(0)); ctx.lineTo(px(i) + 0.5, px(N - 1)); ctx.stroke();
+    }
+    ctx.lineWidth = 2; ctx.strokeRect(px(0), px(0), px(N - 1) - px(0), px(N - 1) - px(0));
+    ctx.fillStyle = 'rgba(40,24,6,.9)';
+    [[3, 3], [11, 3], [7, 7], [3, 11], [11, 11]].forEach(function (s) {
+      ctx.beginPath(); ctx.arc(px(s[0]) + 0.5, px(s[1]) + 0.5, Math.max(2.5, G * 0.09), 0, Math.PI * 2); ctx.fill();
+    });
+    // 좌표
+    ctx.fillStyle = 'rgba(60,36,8,.75)'; ctx.font = '600 ' + Math.max(9, G * 0.3) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (i = 0; i < N; i++) {
+      ctx.fillText(LETTERS[i], px(i), M * 0.42);
+      ctx.fillText(String(N - i), M * 0.42, px(i));
+    }
+    // 금수
+    var fb = forbiddenCells();
+    ctx.strokeStyle = 'rgba(190,30,20,.8)'; ctx.lineWidth = 2;
+    fb.forEach(function (p) {
+      var x = px(p % N), y = px((p / N) | 0), d = G * 0.18;
+      ctx.beginPath(); ctx.moveTo(x - d, y - d); ctx.lineTo(x + d, y + d); ctx.moveTo(x + d, y - d); ctx.lineTo(x - d, y + d); ctx.stroke();
+    });
+    // 돌
+    for (var p = 0; p < N * N; p++) if (board[p]) stone(px(p % N), px((p / N) | 0), board[p]);
+    // 마지막 수
+    if (moves.length) {
+      var lp = moves[moves.length - 1];
+      ctx.fillStyle = '#e8413a';
+      ctx.beginPath(); ctx.arc(px(lp % N), px((lp / N) | 0), G * 0.1, 0, Math.PI * 2); ctx.fill();
+    }
+    // 승리 줄
+    if (winCells) {
+      ctx.strokeStyle = '#ff5a4a'; ctx.lineWidth = 3;
+      winCells.forEach(function (q) { ctx.beginPath(); ctx.arc(px(q % N), px((q / N) | 0), G * 0.47, 0, Math.PI * 2); ctx.stroke(); });
+    }
+    // 마우스 미리보기
+    if (!over && hover >= 0 && !board[hover] && isHumanTurn() && fb.indexOf(hover) < 0) stone(px(hover % N), px((hover / N) | 0), turn(), 0.45);
+    // AI 힌트
+    if (hintOn && hint && !over && isHumanTurn() && !board[hint.move]) {
+      var hx = px(hint.move % N), hy = px((hint.move / N) | 0), a = 0.55 + 0.35 * Math.sin(pulse);
+      stone(hx, hy, turn(), 0.35);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(70,225,120,' + a + ')'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(hx, hy, G * (0.5 + 0.05 * Math.sin(pulse)), 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+  }
+  function loop() {
+    if (hintOn && hint && !over) { pulse += 0.12; draw(); }
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- 입력 ----------
+  function cellAt(e) {
+    var r = cv.getBoundingClientRect();
+    var x = Math.round((e.clientX - r.left - M) / G), y = Math.round((e.clientY - r.top - M) / G);
+    if (x < 0 || x >= N || y < 0 || y >= N) return -1;
+    return y * N + x;
+  }
+  cv.addEventListener('mousemove', function (e) { var c = cellAt(e); if (c !== hover) { hover = c; draw(); } });
+  cv.addEventListener('mouseleave', function () { hover = -1; draw(); });
+  cv.addEventListener('click', function (e) {
+    var p = cellAt(e);
+    if (p < 0 || over || !isHumanTurn() || thinking) return;
+    if (play(p) && mode === 'online') netSend({ t: 'move', moves: moves.slice() });
+  });
+
+  // Shift → A → S 순서로 누르면 AI 힌트 켜기/끄기
+  var seq = [], lastKey = 0, TARGET = 'Shift,KeyA,KeyS';
+  document.addEventListener('keydown', function (e) {
+    if (e.repeat) return;
+    var k = (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.key === 'Shift') ? 'Shift' : e.code;
+    var t = Date.now();
+    if (t - lastKey > 1500) seq = [];
+    lastKey = t;
+    seq.push(k);
+    if (seq.length > 3) seq.shift();
+    if (seq.join(',') === TARGET) {
+      seq = [];
+      hintOn = !hintOn;
+      document.getElementById('led').classList.toggle('on', hintOn);
+      toast(hintOn ? 'AI ON' : 'AI OFF');
+      hint = null;
+      if (hintOn && !over && isHumanTurn()) askAI('hint', 1200);
+      else if (!hintOn && pending && pending.purpose === 'hint') { reqId++; pending = null; }
+      updateHintBar(); draw();
+    }
+  });
+
+  var toastTimer;
+  function toast(t) {
+    var el = document.getElementById('toast');
+    el.textContent = t; el.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1100);
+  }
+
+  function seg(id, cb) {
+    var el = document.getElementById(id);
+    el.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      el.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
+      cb(b.dataset.v);
+    });
+  }
+  seg('modeSeg', function (v) {
+    if (mode === 'online' && v !== 'online') netLeave();
+    mode = v;
+    document.getElementById('online').hidden = v !== 'online';
+    newGame();
+  });
+  seg('ruleSeg', function (v) {
+    rule = v; document.getElementById('ruleInfo').textContent = RULE_INFO[v];
+    if (mode === 'online' && net.connected) netSend({ t: 'new', rule: rule, yourColor: 3 - net.myColor });
+    newGame();
+  });
+  function setRuleUI() {
+    document.querySelectorAll('#ruleSeg button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === rule); });
+    document.getElementById('ruleInfo').textContent = RULE_INFO[rule];
+  }
+  document.getElementById('newBtn').onclick = function () {
+    if (mode === 'online') {
+      if (!net.connected) return;
+      net.myColor = 3 - net.myColor; // 새 판마다 흑백 교대
+      netSend({ t: 'new', rule: rule, yourColor: 3 - net.myColor });
+      toast('새 게임 · 나는 ' + (net.myColor === 1 ? '흑' : '백'));
+      onState('연결됨! 나는 ' + (net.myColor === 1 ? '흑 (먼저 둠)' : '백'));
+    }
+    newGame();
+  };
+
+  // ---------- 온라인 대전 (WebRTC P2P · PeerJS) ----------
+  var net = { peer: null, conn: null, connected: false, myColor: 1, code: '' };
+  var PREFIX = 'omok5-gg-room-';
+  function $(id) { return document.getElementById(id); }
+  function onState(t) { $('onState').textContent = t; }
+  function showRoom(on) { $('onLobby').hidden = on; $('onRoom').hidden = !on; }
+  function loadPeer(cb) {
+    if (window.Peer) return cb();
+    $('lobbyState').textContent = '연결 준비 중…';
+    var s = document.createElement('script');
+    s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+    s.onload = cb;
+    s.onerror = function () { $('lobbyState').textContent = '연결 모듈을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'; };
+    document.head.appendChild(s);
+  }
+  function netSend(m) { if (net.conn && net.conn.open) net.conn.send(m); }
+  function netLeave() {
+    var c = net.conn, p = net.peer;
+    net.peer = null; net.conn = null; net.connected = false;
+    if (c) try { c.close(); } catch (e) {}
+    if (p) try { p.destroy(); } catch (e) {}
+    showRoom(false);
+    $('lobbyState').textContent = '같은 주소로 접속한 친구와 4자리 방 코드로 대전해요.';
+  }
+  function setupConn(c) {
+    net.conn = c;
+    c.on('data', onNet);
+    c.on('close', function () {
+      if (net.conn !== c) return;
+      net.connected = false; onState('상대가 나갔어요. 나가기 후 다시 방을 만들어 주세요.');
+      toast('상대 연결 끊김'); updateStatus(); draw();
+    });
+  }
+  function startOnline() {
+    net.connected = true;
+    onState('연결됨! 나는 ' + (net.myColor === 1 ? '흑 (먼저 둠)' : '백') + ' · 새 게임을 누르면 흑백이 바뀌어요');
+    toast('상대와 연결됨');
+    newGame();
+  }
+  function onNet(m) {
+    if (!m || !m.t) return;
+    if (m.t === 'start' || m.t === 'new') {
+      net.myColor = m.yourColor; rule = m.rule; setRuleUI();
+      if (m.t === 'start') { startOnline(); return; }
+      toast('새 게임 · 나는 ' + (net.myColor === 1 ? '흑' : '백'));
+      onState('연결됨! 나는 ' + (net.myColor === 1 ? '흑 (먼저 둠)' : '백'));
+      newGame();
+    } else if (m.t === 'move' && Array.isArray(m.moves)) {
+      var same = m.moves.length === moves.length + 1;
+      for (var i = 0; same && i < moves.length; i++) if (moves[i] !== m.moves[i]) same = false;
+      if (same) { play(m.moves[m.moves.length - 1]); return; }
+      // 어긋나면 상대 기록으로 다시 맞춤
+      board = new Int8Array(N * N); moves = []; over = false; winCells = null;
+      m.moves.forEach(function (p) {
+        var c = turn(); board[p] = c; moves.push(p);
+        var l = Engine.winLine(board, p, c, rule); if (l) { over = true; winCells = l; }
+      });
+      afterChange();
+    }
+  }
+  function hostRoom() {
+    loadPeer(function () {
+      netLeave();
+      var code = String(Math.floor(1000 + Math.random() * 9000));
+      var peer = new Peer(PREFIX + code);
+      net.peer = peer; net.code = code;
+      $('codeOut').textContent = code; showRoom(true); onState('방 여는 중…');
+      peer.on('open', function () { onState('친구에게 방 코드를 알려주세요. 기다리는 중…'); });
+      peer.on('connection', function (c) {
+        if (net.conn && net.conn.open) { c.on('open', function () { c.close(); }); return; }
+        setupConn(c);
+        c.on('open', function () {
+          net.myColor = 1;
+          c.send({ t: 'start', rule: rule, yourColor: 2 });
+          startOnline();
+        });
+      });
+      peer.on('error', function (e) {
+        if (net.peer !== peer) return;
+        if (e.type === 'unavailable-id') { hostRoom(); return; }
+        onState('오류: ' + e.type);
+      });
+    });
+  }
+  function joinRoom() {
+    var code = $('codeIn').value.replace(/\D/g, '');
+    if (code.length !== 4) { toast('4자리 방 코드를 입력하세요'); return; }
+    loadPeer(function () {
+      netLeave();
+      var peer = new Peer();
+      net.peer = peer; net.code = code;
+      $('codeOut').textContent = code; showRoom(true); onState('방에 연결하는 중…');
+      peer.on('open', function () { setupConn(peer.connect(PREFIX + code, { reliable: true })); });
+      peer.on('error', function (e) {
+        if (net.peer !== peer) return;
+        onState(e.type === 'peer-unavailable' ? '그 코드의 방을 찾을 수 없어요. 나가기 후 다시 시도하세요.' : '오류: ' + e.type);
+      });
+    });
+  }
+  $('hostBtn').onclick = hostRoom;
+  $('joinBtn').onclick = joinRoom;
+  $('codeIn').addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') joinRoom(); });
+  $('leaveBtn').onclick = function () { netLeave(); newGame(); };
+
+  document.getElementById('undoBtn').onclick = undo;
+  document.getElementById('ruleInfo').textContent = RULE_INFO[rule];
+
+  window.addEventListener('resize', resize);
+  resize();
+  newGame();
+  loop();
+})();
+</script>
+</body>
+</html>
