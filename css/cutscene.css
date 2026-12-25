@@ -1,0 +1,58 @@
+/* 승리 컷신 */
+.omok-cs, .omok-sk {
+  position: fixed; inset: 0; z-index: 1000; overflow: hidden; cursor: pointer; outline: none;
+  color: var(--text, #efe6d8); -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.omok-cs { background: var(--bg, #1b1712); animation: omok-cs-in .2s ease-out; transition: opacity .25s; }
+.omok-cs.is-out { opacity: 0; }
+.omok-cs-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 0; box-shadow: none; cursor: inherit; }
+.omok-cs-cap {
+  position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box;
+  padding: 64px max(20px, 6vw) max(22px, env(safe-area-inset-bottom));
+  background: linear-gradient(to top, rgba(18, 13, 9, .96) 0%, rgba(18, 13, 9, .88) 58%, rgba(18, 13, 9, 0) 100%);
+  opacity: 0; transform: translateY(24px); transition: opacity .35s ease-out, transform .45s cubic-bezier(.2, .8, .2, 1);
+}
+.omok-cs-cap.on { opacity: 1; transform: none; }
+.omok-cs-cap p { margin: 0; }
+.omok-cs-win { display: flex; align-items: center; gap: 12px; font-size: clamp(26px, 5.2vmin, 46px); font-weight: 800; line-height: 1.2; }
+.omok-cs-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.omok-cs-v { flex: none; color: var(--accent, #e0a64a); }
+.omok-cs-dot { flex: none; width: .72em; height: .72em; border-radius: 50%; }
+.omok-cs-dot.b { background: radial-gradient(circle at 35% 30%, #77757d, #0b0b0b 65%); box-shadow: 0 0 0 2px #8d8372; }
+.omok-cs-dot.w { background: radial-gradient(circle at 35% 30%, #fff, #d6d0c4 75%); }
+.omok-cs .omok-cs-quote {
+  margin-top: 8px; font-family: "Nanum Myeongjo", "AppleMyungjo", "Apple SD Gothic Neo", "Malgun Gothic", serif; font-size: clamp(17px, 3vmin, 25px);
+  line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere;
+}
+.omok-cs .omok-cs-name { margin-top: 8px; font-size: 14px; font-weight: 700; color: var(--cs-accent); }
+.omok-cs-title { margin-left: 10px; font-weight: 400; color: #c3b6a2; }
+.omok-cs-skip {
+  position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px; min-height: 44px; padding: 0 18px; border-radius: 9px;
+  border: 1px solid rgba(239, 230, 216, .35); background: rgba(27, 23, 18, .82); color: var(--text, #efe6d8); font: inherit; font-size: 14px; cursor: pointer;
+}
+.omok-cs-skip:hover { background: #3b3126; }
+.omok-cs-skip:focus-visible { outline: 3px solid var(--accent, #e0a64a); outline-offset: 2px; }
+
+/* 스킬 컷인: 비스듬한 띠 하나 */
+.omok-sk { display: flex; align-items: center; background: rgba(18, 13, 9, .55); animation: omok-cs-in .12s ease-out; }
+.omok-sk-band {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: clamp(14px, 4vw, 44px); width: 100%; height: clamp(150px, 34vmin, 260px);
+  background: var(--cs-color); border-block: 5px solid var(--cs-accent); clip-path: polygon(0 12%, 100% 0, 100% 88%, 0 100%);
+  animation: omok-sk-band 1.15s cubic-bezier(.2, .9, .2, 1) both;
+}
+.omok-sk-pic { flex: none; height: 100%; aspect-ratio: 1; animation: omok-sk-pic 1.15s cubic-bezier(.2, .9, .2, 1) both; }
+.omok-sk-pic svg { display: block; width: 100%; height: 100%; }
+.omok-sk-text { min-width: 0; max-width: 60%; animation: omok-sk-text 1.15s cubic-bezier(.2, .9, .2, 1) both; }
+.omok-sk-text p { margin: 0; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, .55), 0 0 8px rgba(0, 0, 0, .35); word-break: keep-all; overflow-wrap: anywhere; }
+.omok-sk .omok-sk-name { font-size: clamp(26px, 7.5vmin, 58px); font-weight: 900; line-height: 1.15; }
+.omok-sk .omok-sk-quote { margin-top: 6px; font-family: "Nanum Myeongjo", "AppleMyungjo", "Apple SD Gothic Neo", "Malgun Gothic", serif; font-size: clamp(15px, 2.8vmin, 22px); }
+
+@keyframes omok-cs-in { from { opacity: 0; } }
+@keyframes omok-sk-band { 0% { transform: scaleY(0); } 18%, 86% { transform: none; opacity: 1; } 100% { transform: scaleY(.2); opacity: 0; } }
+@keyframes omok-sk-pic { 0% { transform: translateX(-60vw); } 28% { transform: none; } 100% { transform: translateX(14px); } }
+@keyframes omok-sk-text { 0%, 8% { transform: translateX(50vw); opacity: 0; } 34% { transform: none; opacity: 1; } 100% { transform: translateX(-14px); } }
+
+.is-still.omok-cs, .is-still .omok-cs-cap, .is-still.omok-sk, .is-still .omok-sk-band, .is-still .omok-sk-pic, .is-still .omok-sk-text { animation: none; transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .omok-cs, .omok-cs-cap, .omok-sk, .omok-sk-band, .omok-sk-pic, .omok-sk-text { animation: none; transition: none; }
+}

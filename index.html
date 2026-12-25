@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>오목</title>
+<link rel="stylesheet" href="css/cutscene.css">
+<link rel="stylesheet" href="css/lobby.css">
 <style>
   :root {
     --bg: #1b1712;
@@ -14,103 +16,192 @@
     --accent: #e0a64a;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { margin: 0; height: 100%; background: radial-gradient(ellipse at 30% 20%, #2a2219 0%, var(--bg) 60%); color: var(--text);
     font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
-  .wrap { min-height: 100%; display: flex; align-items: center; justify-content: center; gap: 28px; padding: 20px; flex-wrap: wrap; }
+  .wrap { min-height: 100%; display: flex; align-items: center; justify-content: center; gap: 10px 28px; padding: 20px; flex-wrap: wrap; }
   .board-box { position: relative; }
-  canvas { display: block; border-radius: 6px; box-shadow: 0 24px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.04); cursor: pointer; touch-action: manipulation; }
-  .side { width: 270px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
-  h1 { margin: 0 0 4px; font-size: 30px; letter-spacing: 6px; font-weight: 800; }
-  .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
-  label.t { display: block; font-size: 12px; color: var(--muted); margin: 14px 0 6px; letter-spacing: 1px; }
+  canvas { display: block; border-radius: 6px; box-shadow: 0 24px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.04); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .side { width: 290px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  .side button:focus-visible, .modal button:focus-visible, .vote button:focus-visible, .under button:focus-visible, .side input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .top { display: flex; align-items: center; gap: 10px; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: 5px; font-weight: 800; flex: 1; }
+  .coins { font-size: 14px; font-weight: 700; color: var(--accent); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .top .btn { flex: none; padding: 8px 14px; }
+  label.t, .t { display: block; font-size: 12px; color: var(--muted); margin: 14px 0 6px; letter-spacing: 1px; }
   .seg { display: flex; background: #1c1814; border: 1px solid var(--line); border-radius: 9px; padding: 3px; }
   .seg button { flex: 1; white-space: nowrap; background: none; border: 0; color: var(--muted); padding: 8px 4px; border-radius: 6px; font: inherit; font-size: 12.5px; cursor: pointer; }
   .seg button.on { background: #3b3126; color: var(--text); font-weight: 600; }
-  .btns { display: flex; gap: 8px; margin-top: 20px; }
+  .btns { display: flex; gap: 8px; margin-top: 12px; }
   .btn { flex: 1; padding: 11px; border-radius: 9px; border: 1px solid var(--line); background: #312920; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
   .btn.main { background: var(--accent); color: #23190b; border-color: var(--accent); font-weight: 700; }
   .btn:hover { filter: brightness(1.1); }
-  .status { margin-top: 20px; padding: 14px; border-radius: 10px; background: #1c1814; border: 1px solid var(--line); display: flex; align-items: center; gap: 12px; min-height: 58px; }
+  .btn:disabled, .seg button:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+  .status { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: #1c1814; border: 1px solid var(--line); display: flex; align-items: center; gap: 12px; min-height: 58px; }
   .dot { width: 22px; height: 22px; border-radius: 50%; flex: none; }
   .dot.b { background: radial-gradient(circle at 35% 30%, #666, #0b0b0b 70%); }
   .dot.w { background: radial-gradient(circle at 35% 30%, #fff, #cfcac2 75%); }
   .status .msg { font-size: 15px; font-weight: 600; }
   .status .small { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .players { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+  .pl { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 6px; border-radius: 9px; border: 1px solid var(--line); }
+  .pl.now { border-color: var(--accent); }
+  .pl .face { width: 34px; height: 34px; flex: none; border-radius: 50%; overflow: hidden; border: 3px solid; background: #1c1814; }
+  .pl .face.b { border-color: #050505; }
+  .pl .face.w { border-color: #f4efe6; }
+  .pl .face svg { display: block; width: 100%; height: 100%; }
+  .pl .who { min-width: 0; font-size: 11px; color: var(--muted); }
+  .pl .who b { display: block; font-size: 12px; line-height: 1.25; color: var(--text); overflow-wrap: anywhere; word-break: keep-all; }
+  .skills { display: grid; gap: 6px; }
+  .sk { display: grid; grid-template-columns: 28px 1fr auto; gap: 1px 8px; align-items: center; text-align: left; width: 100%; min-height: 48px; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: #312920; color: var(--text); font: inherit; cursor: pointer; }
+  .sk:hover:not(:disabled) { border-color: var(--accent); }
+  .sk:disabled { cursor: not-allowed; color: var(--muted); background: #1c1814; }
+  .sk.on { border-color: var(--accent); background: #3b3126; }
+  .sk .ic { grid-row: 1 / span 3; font-size: 20px; text-align: center; }
+  .sk .nm { font-size: 14px; font-weight: 700; }
+  .sk .left { font-size: 12px; color: var(--accent); white-space: nowrap; }
+  .sk .ds, .sk .why { grid-column: 2 / 4; font-size: 12px; line-height: 1.4; color: var(--muted); }
+  .sk .why { color: #e58d6f; }
+  .none { font-size: 12px; color: var(--muted); line-height: 1.5; }
   #modeSeg { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
-  .online { margin-top: 10px; padding: 12px; border-radius: 10px; background: #1c1814; border: 1px solid var(--line); }
+  .online { margin-top: 12px; padding: 12px; border-radius: 10px; background: #1c1814; border: 1px solid var(--line); }
   .online .btn { margin: 0; width: 100%; }
   .join { display: flex; gap: 6px; margin-top: 8px; }
   .join input { flex: 1; min-width: 0; background: #2a231c; border: 1px solid var(--line); color: var(--text); border-radius: 9px; padding: 0 10px; font: inherit; font-size: 16px; letter-spacing: 4px; text-align: center; }
+  .join input::placeholder { letter-spacing: 0; }
   .join .btn { width: auto; flex: none; padding: 10px 16px; }
   .code { font-size: 13px; color: var(--muted); }
   .code b { font-size: 26px; color: var(--accent); letter-spacing: 6px; margin-left: 8px; }
   .onstate { font-size: 12px; color: var(--muted); margin: 6px 0 10px; line-height: 1.5; }
   .info { margin-top: 12px; font-size: 12px; color: var(--muted); line-height: 1.6; }
-  .hint-bar { position: absolute; left: 50%; bottom: -38px; transform: translateX(-50%); font-size: 13px; color: #9fe3b0; background: rgba(20,30,22,.85);
-    border: 1px solid rgba(120,220,150,.25); padding: 5px 12px; border-radius: 20px; white-space: nowrap; display: none; }
+  .under { min-height: 46px; padding-top: 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .hint-bar { font-size: 13px; color: #9fe3b0; background: rgba(20,30,22,.85); border: 1px solid rgba(120,220,150,.25); padding: 5px 12px; border-radius: 20px; text-align: center; display: none; }
+  .sel-bar { display: flex; align-items: center; gap: 10px; font-size: 14px; background: #1c1814; border: 1px solid var(--accent); border-radius: 10px; padding: 4px 4px 4px 12px; }
+  .sel-bar .btn { flex: none; padding: 8px 14px; font-size: 13px; }
   .ai-led { position: fixed; right: 10px; bottom: 10px; width: 6px; height: 6px; border-radius: 50%; background: #3a3128; transition: background .2s; }
   .ai-led.on { background: #5ee08a; box-shadow: 0 0 8px #5ee08a; }
-  .toast { position: fixed; left: 50%; top: 18px; transform: translate(-50%, -20px); opacity: 0; transition: all .25s; background: #111; color: #ddd; padding: 7px 14px; border-radius: 8px; font-size: 13px; pointer-events: none; }
-  .toast.show { opacity: .9; transform: translate(-50%, 0); }
+  .toast { position: fixed; z-index: 1200; left: 50%; top: 18px; width: max-content; max-width: calc(100vw - 24px); transform: translate(-50%, -20px); opacity: 0; transition: all .25s; background: #111; color: #ddd; padding: 7px 14px; border-radius: 8px; font-size: 13px; pointer-events: none; }
+  .toast.show { opacity: .95; transform: translate(-50%, 0); }
+  .modal { position: fixed; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(12,9,6,.6); }
+  .card { width: 340px; max-width: 100%; max-height: 100%; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 24px 20px 20px; text-align: center; }
+  .card h2 { margin: 0; font-size: 24px; }
+  .card .face { width: 96px; height: 96px; margin: 0 auto 12px; }
+  .card .face svg { display: block; width: 100%; height: 100%; }
+  .card p { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+  .gain { display: flex; justify-content: center; gap: 22px; margin: 18px 0 4px; }
+  .gain div { font-size: 12px; color: var(--muted); }
+  .gain b { display: block; font-size: 22px; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .vote { position: fixed; z-index: 1100; left: 50%; bottom: 16px; transform: translateX(-50%); width: 340px; max-width: calc(100vw - 20px); background: var(--panel); border: 1px solid var(--accent); border-radius: 14px; padding: 14px; box-shadow: 0 16px 50px rgba(0,0,0,.6); }
+  .vote .vh { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; font-weight: 700; }
+  .vote .vh span:last-child { color: var(--accent); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .vote .row { display: flex; align-items: center; gap: 8px; margin-top: 10px; min-height: 40px; font-size: 14px; }
+  .vote .row .lb { flex: 1; font-weight: 600; }
+  .vote .row .btn { flex: none; padding: 9px 16px; }
+  .vote .yes { color: #7fd79a; } .vote .no { color: #e58d6f; } .vote .wait { color: var(--muted); font-size: 13px; }
+  @media (max-width: 480px) { .wrap { padding: 10px; } .side { width: 100%; padding: 14px; } }
+  @media (prefers-reduced-motion: reduce) { .toast, .ai-led { transition: none; } }
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap" id="game">
   <div class="board-box">
-    <canvas id="cv"></canvas>
-    <div class="hint-bar" id="hintBar"></div>
+    <canvas id="cv" aria-label="오목판"></canvas>
+    <div class="under">
+      <div class="sel-bar" id="selBar" hidden><span id="selMsg" aria-live="polite"></span><button class="btn" id="selCancel" type="button">취소</button></div>
+      <div class="hint-bar" id="hintBar"></div>
+    </div>
   </div>
   <div class="side">
-    <h1>五目</h1>
-    <div class="sub">오목 · 15×15</div>
-
-    <label class="t">대국 모드</label>
-    <div class="seg" id="modeSeg">
-      <button data-v="pvp" class="on">2인</button>
-      <button data-v="online">온라인 대전</button>
-      <button data-v="ai-white">AI전 (나 흑)</button>
-      <button data-v="ai-black">AI전 (나 백)</button>
+    <div class="top">
+      <h1>五目</h1>
+      <span class="coins" id="coins"></span>
+      <button class="btn" id="lobbyBtn" type="button">로비</button>
     </div>
+
     <div class="online" id="online" hidden>
       <div id="onLobby">
-        <button class="btn main" id="hostBtn">방 만들기</button>
+        <button class="btn main" id="hostBtn" type="button">방 만들기</button>
         <div class="join">
-          <input id="codeIn" maxlength="4" inputmode="numeric" placeholder="방 코드" autocomplete="off">
-          <button class="btn" id="joinBtn">참가</button>
+          <input id="codeIn" maxlength="4" inputmode="numeric" placeholder="방 코드" aria-label="방 코드 4자리" autocomplete="off">
+          <button class="btn" id="joinBtn" type="button">참가</button>
         </div>
         <div class="onstate" id="lobbyState" style="margin-bottom:0">같은 주소로 접속한 친구와 4자리 방 코드로 대전해요.</div>
       </div>
       <div id="onRoom" hidden>
         <div class="code">방 코드<b id="codeOut"></b></div>
         <div class="onstate" id="onState"></div>
-        <button class="btn" id="leaveBtn">나가기</button>
+        <button class="btn" id="leaveBtn" type="button">나가기</button>
       </div>
-    </div>
-
-    <label class="t">규칙</label>
-    <div class="seg" id="ruleSeg">
-      <button data-v="renju" class="on">렌주</button>
-      <button data-v="33">쌍삼 금지</button>
-      <button data-v="free">자유</button>
-    </div>
-
-    <div class="btns">
-      <button class="btn main" id="newBtn">새 게임</button>
-      <button class="btn" id="undoBtn">무르기</button>
     </div>
 
     <div class="status">
       <div class="dot b" id="turnDot"></div>
       <div>
-        <div class="msg" id="msg">흑 차례</div>
+        <div class="msg" id="msg" aria-live="polite">흑 차례</div>
         <div class="small" id="small">1수째</div>
       </div>
+    </div>
+    <div class="players" id="players"></div>
+
+    <div id="skillBox" hidden>
+      <div class="t" id="skillTitle">스킬</div>
+      <div class="skills" id="skills"></div>
+    </div>
+
+    <div class="btns">
+      <button class="btn main" id="newBtn" type="button">재시작</button>
+    </div>
+
+    <div class="t">대국 모드</div>
+    <div class="seg" id="modeSeg">
+      <button type="button" data-v="pvp">2인</button>
+      <button type="button" data-v="online">온라인 대전</button>
+      <button type="button" data-v="ai-white">AI전 (나 흑)</button>
+      <button type="button" data-v="ai-black">AI전 (나 백)</button>
+    </div>
+    <div id="levelBox" hidden>
+      <div class="t">AI 난이도</div>
+      <div class="seg" id="levelSeg">
+        <button type="button" data-v="easy">쉬움</button>
+        <button type="button" data-v="normal">보통</button>
+        <button type="button" data-v="hard">어려움</button>
+      </div>
+    </div>
+    <div class="t">대전 방식</div>
+    <div class="seg" id="styleSeg">
+      <button type="button" data-v="skill">스킬전</button>
+      <button type="button" data-v="classic">클래식</button>
     </div>
     <div class="info" id="ruleInfo"></div>
   </div>
 </div>
+
+<div class="modal" id="result" role="dialog" aria-modal="true" aria-labelledby="resTitle" hidden>
+  <div class="card">
+    <div class="face" id="resFace"></div>
+    <h2 id="resTitle"></h2>
+    <p id="resSub"></p>
+    <div class="gain" id="resGain"></div>
+    <p id="resNote"></p>
+    <div class="btns"><button class="btn main" id="resAgain" type="button">재시작 투표</button><button class="btn" id="resLobby" type="button">로비</button></div>
+    <div class="btns" style="margin-top:8px"><button class="btn" id="resClose" type="button">판 보기</button></div>
+  </div>
+</div>
+
+<div class="vote" id="vote" role="group" aria-label="재시작 투표" hidden>
+  <div class="vh"><span id="voteTitle" aria-live="assertive"></span><span id="voteLeft"></span></div>
+  <div id="voteRows"></div>
+</div>
 <div class="ai-led" id="led"></div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="js/characters.js"></script>
+<script src="js/art.js"></script>
+<script src="js/skills.js"></script>
+<script src="js/store.js"></script>
+<script src="js/cutscene.js"></script>
+<script src="js/account.js"></script>
+<script src="js/lobby.js"></script>
 
 <script id="engine-src" type="text/plain">
 var Engine = (function () {
@@ -398,7 +489,8 @@ var Engine = (function () {
     return best;
   }
 
-  function think(board, c, rule, timeMs) {
+  // level: easy = 앞을 읽지 않고 가끔 실수, normal = 얕게만 읽음, 그 밖에는 전력
+  function think(board, c, rule, timeMs, level) {
     var t0 = now();
     deadline = t0 + (timeMs || 1000);
     nodes = 0;
@@ -407,9 +499,15 @@ var Engine = (function () {
     if (stones === 0) return { move: 112, reason: 'open', score: 0, depth: 0 };
     var A = analyze(st, c);
     if (A.myFive >= 0) return { move: A.myFive, reason: 'five', score: WIN, depth: 1 };
+    if (level === 'easy') {
+      if (A.opFives.length && Math.random() < 0.85) return { move: A.opFives[0], reason: 'block', score: 0, depth: 1 };
+      var pick = A.list.filter(function (x) { return x.m >= 0; }).sort(function (a, b) { return b.k - a.k; }).slice(0, 7), at = 0;
+      while (at < pick.length - 1 && Math.random() < 0.55) at++;
+      return { move: pick.length ? pick[at].p : -1, reason: 'search', score: 0, depth: 0 };
+    }
     if (A.opFives.length) return { move: A.opFives[0], reason: 'block', score: A.opFives.length > 1 ? -WIN : 0, depth: 1 };
     if (A.myWin4 >= 0) return { move: A.myWin4, reason: 'win4', score: WIN, depth: 3 };
-    var v = runVcf(st, c, 16, 30000);
+    var v = level === 'normal' ? -1 : runVcf(st, c, 16, 30000);
     if (v >= 0) return { move: v, reason: 'vcf', score: WIN, depth: 0 };
 
     A.list.sort(function (a, b) { return b.k - a.k; });
@@ -419,7 +517,7 @@ var Engine = (function () {
 
     // 상대의 VCF(필승 연속 4) 막기
     var reason = 'search';
-    var ov = runVcf(st, opp, 14, 20000);
+    var ov = level === 'normal' ? -1 : runVcf(st, opp, 14, 20000);
     if (ov >= 0) {
       if (root.indexOf(ov) < 0) root.unshift(ov);
       var safe = [];
@@ -435,7 +533,7 @@ var Engine = (function () {
     if (root.length > 14) root.length = 14;
 
     var bestMove = root[0], bestScore = -Infinity, doneDepth = 0;
-    for (var depth = 1; depth <= 12; depth++) {
+    for (var depth = 1; depth <= (level === 'normal' ? 2 : 12); depth++) {
       var curBest = -1, curScore = -Infinity, alpha = -Infinity, beta = Infinity;
       try {
         for (i = 0; i < root.length; i++) {
@@ -482,162 +580,514 @@ var Engine = (function () {
 })();
 
 </script>
-
 <script>
 (function () {
   'use strict';
   var SRC = document.getElementById('engine-src').textContent;
   var Engine = new Function(SRC + '\nreturn Engine;')();
   var N = 15, LETTERS = 'ABCDEFGHIJKLMNO';
-
-  // ---------- AI 워커 ----------
-  var worker = null;
-  try {
-    var glue = '\nself.onmessage=function(e){var d=e.data;var r=Engine.think(d.board,d.color,d.rule,d.time);r.id=d.id;self.postMessage(r);};';
-    worker = new Worker(URL.createObjectURL(new Blob([SRC + glue], { type: 'text/javascript' })));
-    worker.onmessage = function (e) { onAI(e.data); };
-    worker.onerror = function () { worker = null; };
-  } catch (e) { worker = null; }
-
-  var reqId = 0, pending = null;
-  function askAI(purpose, time) {
-    var id = ++reqId;
-    pending = { id: id, purpose: purpose, moveNo: moves.length };
-    var msg = { id: id, board: Array.from(board), color: turn(), rule: rule, time: time };
-    if (worker) worker.postMessage(msg);
-    else setTimeout(function () { var r = Engine.think(msg.board, msg.color, msg.rule, msg.time); r.id = id; onAI(r); }, 30);
+  var REDUCED = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
   }
-
-  // ---------- 게임 상태 ----------
-  var board = new Int8Array(N * N), moves = [], over = false, winCells = null;
-  var mode = 'pvp', rule = 'renju';
-  var hintOn = false, hint = null, thinking = false, hover = -1, forbidCache = null;
-
-  function turn() { return moves.length % 2 === 0 ? 1 : 2; }
-  function aiColor() { return mode === 'ai-white' ? 2 : mode === 'ai-black' ? 1 : 0; }
-  function isHumanTurn() {
-    if (mode === 'online') return net.connected && turn() === net.myColor;
-    return turn() !== aiColor();
-  }
+  function colorName(c) { return c === 1 ? '흑' : '백'; }
   function coord(p) { return LETTERS[p % N] + (N - ((p / N) | 0)); }
 
-  function newGame() {
-    board = new Int8Array(N * N); moves = []; over = false; winCells = null; hint = null; reqId++;
-    afterChange();
-  }
+  // ---------- 게임 상태: actions[]가 유일한 진실, match는 그 결과 ----------
+  var mode = 'pvp', skillsOn = true;
+  var opts = { loadouts: { 1: null, 2: null }, skillsOn: true }, looks = { 1: null, 2: null };
+  var actions = [], match = Match.create(opts);
+  var rewarded = false, endTok = 0, pendingEnd = null;   // endTok: 새 판이 시작되면 예전 승리 연출을 무효화
+  var hintOn = false, hint = null, revealAt = -1, thinking = false, hover = -1;
+  var sel = null;      // 스킬 대상 선택 중: { skill, chosen, targets }
+  var fx = [];         // 직전 액션이 바꾼 칸 표시
+  var vote = null, cuts = 0;
 
-  function play(p) {
-    if (over || board[p]) return false;
-    var c = turn();
-    board[p] = c;
-    var line = Engine.winLine(board, p, c, rule);
-    board[p] = 0;
-    if (!line && Engine.isForbidden(board, p, c, rule)) {
-      toast('금수 자리입니다');
-      return false;
-    }
-    board[p] = c;
-    moves.push(p);
-    if (line) { over = true; winCells = line; }
-    else if (moves.length === N * N) over = true;
-    afterChange();
-    return true;
+  function aiColor() { return mode === 'ai-white' ? 2 : mode === 'ai-black' ? 1 : 0; }
+  function isHumanTurn() {
+    if (mode === 'online') return net.ready && match.turn === net.myColor;
+    return match.turn !== aiColor();
   }
-
-  function undo() {
-    if (mode === 'online') { toast('온라인 대전에서는 무르기를 할 수 없어요'); return; }
-    if (!moves.length) return;
-    reqId++; thinking = false;
-    if (!aiColor()) board[moves.pop()] = 0;
-    else {
-      // AI 대전: 내 차례가 될 때까지 되돌림
-      do { board[moves.pop()] = 0; } while (moves.length && turn() === aiColor());
-    }
-    over = false; winCells = null;
-    afterChange();
+  function canAct() { return !match.over && !vote && !thinking && isHumanTurn(); }
+  function sealedFor(p, c) {
+    return match.seals.some(function (s) { return s.p === p && s.by !== c; });
   }
+  function hintWanted() { return !match.over && isHumanTurn() && (hintOn || revealAt === actions.length); }
 
-  function afterChange() {
-    hint = null; forbidCache = null; thinking = false;
-    updateStatus();
-    if (!over) {
-      if (aiColor() && turn() === aiColor()) {
-        thinking = true; updateStatus();
-        askAI('move', 1600);
-      } else if (hintOn && isHumanTurn()) {
-        askAI('hint', 1200);
+  // ---------- AI 난이도 (로비와 함께 쓴다) ----------
+  var AiLevel = window.AiLevel = (function () {
+    var KEY = 'omok.ai.level', IDS = ['easy', 'normal', 'hard'], cur = 'normal';
+    try { var v = localStorage.getItem(KEY); if (IDS.indexOf(v) >= 0) cur = v; } catch (e) { /* 저장이 막히면 이번 접속 동안만 기억 */ }
+    return {
+      list: [{ id: 'easy', name: '쉬움' }, { id: 'normal', name: '보통' }, { id: 'hard', name: '어려움' }],
+      get: function () { return cur; },
+      set: function (id) {
+        if (IDS.indexOf(id) < 0) return;
+        cur = id;
+        try { localStorage.setItem(KEY, id); } catch (e) { /* 위와 같음 */ }
+        updateControls();
       }
-    }
-    updateHintBar();
-    draw();
-  }
+    };
+  })();
 
+  // ---------- AI 워커 ----------
+  var worker = null, reqId = 0, pending = null;
+  try {
+    var glue = '\nself.onmessage=function(e){var d=e.data,r;try{r=Engine.think(d.board,d.color,d.rule,d.time,d.level);}catch(x){r={move:-1};}r.id=d.id;self.postMessage(r);};';
+    worker = new Worker(URL.createObjectURL(new Blob([SRC + glue], { type: 'text/javascript' })));
+    worker.onmessage = function (e) { onAI(e.data); };
+    worker.onerror = function () { worker = null; if (pending) thinkHere(pending.msg); };
+  } catch (e) { worker = null; }
+  function thinkHere(msg) {
+    setTimeout(function () {
+      if (!pending || pending.id !== msg.id) return;
+      var r;
+      try { r = Engine.think(msg.board, msg.color, msg.rule, msg.time, msg.level); } catch (e) { r = { move: -1 }; }
+      r.id = msg.id; onAI(r);
+    }, 30);
+  }
+  function askAI(purpose, time) {
+    var c = match.turn, b = Array.from(match.board);
+    match.seals.forEach(function (s) { if (s.by !== c && b[s.p] === 0) b[s.p] = 3; });
+    var msg = { id: ++reqId, board: b, color: c, rule: 'free', time: time, level: purpose === 'move' ? AiLevel.get() : 'hard' }; // 힌트는 늘 전력
+    pending = { id: msg.id, purpose: purpose, msg: msg };
+    if (worker) worker.postMessage(msg); else thinkHere(msg);
+  }
+  function legal(p) { return p >= 0 && p < N * N && Match.apply(match, { t: 'place', p: p }).ok; }
+  function anyLegal() { // 가운데에서 가까운 합법 칸
+    var best = -1, bd = 1e9;
+    for (var p = 0; p < N * N; p++) {
+      var d = Math.max(Math.abs(p % N - 7), Math.abs(((p / N) | 0) - 7));
+      if (d < bd && match.board[p] === 0 && legal(p)) { best = p; bd = d; }
+    }
+    return best;
+  }
   function onAI(r) {
     if (!pending || r.id !== pending.id || r.id !== reqId) return;
-    var purpose = pending.purpose;
+    var purpose = pending.purpose, id = r.id;
     pending = null;
-    if (r.move < 0) return;
+    if (!legal(r.move)) r = { move: anyLegal(), reason: 'search', score: 0, depth: 0 };
+    if (r.move < 0) { thinking = false; refresh(); return; }
     if (purpose === 'move') {
-      thinking = false;
-      setTimeout(function () { play(r.move); }, 120);
-    } else if (purpose === 'hint' && hintOn) {
-      hint = r;
-      updateHintBar();
-      draw();
+      setTimeout(function () {
+        if (id !== reqId || vote) return; // 투표가 취소되면 다시 생각한다
+        thinking = false;
+        act({ t: 'place', p: r.move });
+      }, 120);
+    } else if (hintWanted()) {
+      hint = r; updateHintBar(); draw();
     }
   }
 
+  // ---------- 판 시작 / 액션 ----------
+  function startGame(o, lk) {
+    opts = o; looks = lk;
+    endTok++; pendingEnd = null; rewarded = false;
+    actions = []; match = Match.create(opts);
+    revealAt = -1; fx = []; sel = null;
+    closeVote();
+    Cutscene.stop();
+    $('result').hidden = true;
+    afterChange();
+  }
+  function newLocalGame() {
+    var lo = { 1: null, 2: null }, lk = { 1: null, 2: null }, ai = aiColor();
+    if (mode === 'pvp') { lo[1] = Store.loadout('main'); lo[2] = Store.loadout('p2'); }
+    else if (ai) lo[3 - ai] = Store.loadout('main');
+    lo[1] = Skills.cleanLoadout(lo[1]); lo[2] = Skills.cleanLoadout(lo[2]);
+    lk[1] = lo[1]; lk[2] = lo[2];
+    if (ai) {
+      var mine = lo[3 - ai], pool = Characters.list.filter(function (c) { return !mine || c.id !== mine.id; });
+      if (pool.length) lk[ai] = { id: pool[Math.floor(Math.random() * pool.length)].id, skin: 'base' };
+    }
+    startGame({ loadouts: lo, skillsOn: skillsOn }, lk);
+  }
+  function setMode(m) {
+    if (mode === 'online' && m !== 'online') netLeave();
+    mode = m;
+    if (!(mode === 'online' && net.ready)) newLocalGame();
+  }
+
+  // 화면에서 둔 수, AI의 수
+  function act(a) {
+    var mine = mode === 'online' || match.turn !== aiColor();
+    var r = Match.apply(match, a);
+    if (!r.ok) { toast(r.error || '둘 수 없는 자리예요'); return false; }
+    commit(a, r, mine);
+    if (mode === 'online') netSend({ t: 'acts', gid: net.gid, actions: actions });
+    return true;
+  }
+  function commit(a, r, mine) {
+    var by = match.turn, ev = r.events || [];
+    actions.push(a); match = r.match; sel = null;
+    fx = a.t === 'skill' ? ev : [];
+    if (mine && ev.some(function (e) { return e.type === 'reveal'; })) revealAt = actions.length;
+    if (a.t === 'skill' && looks[by]) {
+      var s = Skills.resolve(opts.loadouts[by]).filter(function (x) { return x.id === a.skill; })[0];
+      runCut(function () { return Cutscene.playSkill({ id: looks[by].id, skin: looks[by].skin, skillName: s ? s.name : '' }); });
+    }
+    afterChange();
+    if (match.over) gameOver();
+  }
+  function afterChange() {
+    reqId++; pending = null; hint = null; thinking = false;
+    if (!match.over) {
+      if (aiColor() && match.turn === aiColor()) { thinking = true; askAI('move', 1600); }
+      else if (hintWanted()) askAI('hint', 1200);
+    }
+    refresh();
+  }
+  function runCut(fn) {
+    cuts++;
+    var done = function () { cuts--; };
+    return Promise.resolve().then(fn).then(done, function (e) { done(); console.error(e); });
+  }
+
+  // ---------- 승리 ----------
+  function sideName(c) {
+    if (mode === 'online') return (c === net.myColor ? '나' : '상대') + ' (' + colorName(c) + ')';
+    if (aiColor()) return (c === aiColor() ? 'AI' : '나') + ' (' + colorName(c) + ')';
+    return colorName(c);
+  }
+  function localWin(w) { return mode === 'online' ? w === net.myColor : w !== aiColor(); }
+  function gameOver() {
+    var tok = ++endTok, w = match.winner, gain = null;
+    var won = (w === 1 || w === 2) && localWin(w), look = looks[w] || null, name = sideName(w);
+    if (won && !rewarded) { // 보상은 판당 한 번
+      rewarded = true;
+      gain = Store.reward({ mode: aiColor() ? 'ai' : mode, charId: look ? look.id : null });
+    }
+    var show = function () {
+      if (tok !== endTok) return;
+      if (!look) { showResult(w, won, look, gain, name); return; }
+      runCut(function () { return tok === endTok ? Cutscene.play({ id: look.id, skin: look.skin, winnerName: name, color: w }) : null; })
+        .then(function () { if (tok === endTok) showResult(w, won, look, gain, name); });
+    };
+    setTimeout(function () { // 승리 줄을 잠깐 보여준 뒤 연출
+      if (tok !== endTok) return;
+      if (Lobby.isOpen()) pendingEnd = show; else show();
+    }, 700);
+  }
+  function showResult(w, won, look, gain, name) {
+    $('resFace').innerHTML = look ? Characters.portrait(look.id, look.skin) : '';
+    $('resFace').hidden = !look;
+    var ch = look && Characters.get(look.id);
+    $('resTitle').textContent = w === 1 || w === 2 ? (won ? name + ' 승리!' : '패배') : '무승부';
+    $('resSub').textContent = w === 1 || w === 2 ? (won ? '' : name + '의 승리 · ') + (ch ? ch.name + ' · ' : '') + actions.length + '수' : actions.length + '수';
+    var g = $('resGain'); g.textContent = ''; g.hidden = !gain;
+    if (gain) {
+      [['코인', gain.coins], ['SP', gain.sp], ['숙련도', gain.xp]].forEach(function (x) {
+        if (x[0] !== '코인' && !gain.charId) return;
+        var d = el('div'); d.appendChild(el('b', '', '+' + (x[1] || 0))); d.appendChild(document.createTextNode(x[0])); g.appendChild(d);
+      });
+    }
+    $('resNote').textContent = gain && gain.levelUp ? '숙련도 레벨이 올라 코인 ' + gain.levelCoins + '을 더 받았어요!' :
+      gain && !gain.charId ? '캐릭터를 장착하고 이기면 SP와 숙련도도 얻어요.' : '';
+    $('result').hidden = false;
+    refresh();
+    if (!vote) $('resAgain').focus();
+  }
+  $('resAgain').onclick = function () { $('result').hidden = true; askRestart(); };
+  $('resLobby').onclick = function () { $('result').hidden = true; openLobby(); };
+  $('resClose').onclick = function () { $('result').hidden = true; };
+
+  // ---------- 재시작 투표 ----------
+  // sides: { key, label, val(0 대기, 1 찬성, -1 반대), can(이 화면에서 투표 가능) }
+  // 온라인에서는 방장이 집계하고 손님은 결과를 받아 표시한다.
+  var VOTE_MS = 20000, voteSeq = 0;
+  function voteTitle(p) {
+    if (p.end) return '온라인 대국을 끝낼까요?';
+    if (p.skillsOn !== opts.skillsOn) return (p.skillsOn ? '스킬전' : '클래식') + '으로 새 판을 할까요?';
+    return '새 판을 시작할까요?';
+  }
+  function openVote(v) {
+    closeVote();
+    vote = v; sel = null;
+    v.end = Date.now() + (v.ms || VOTE_MS);
+    v.timer = setInterval(tickVote, 200);
+    renderVote(); refresh();
+  }
+  function closeVote() {
+    if (!vote) return;
+    clearInterval(vote.timer); vote = null;
+    $('vote').hidden = true;
+  }
+  function cancelVote(why) {
+    if (!vote) return;
+    closeVote();
+    toast('투표 취소 · ' + why, 2600);
+    if (thinking) afterChange(); else refresh();
+  }
+  function tickVote() {
+    if (!vote) return;
+    var left = vote.end - Date.now();
+    $('voteLeft').textContent = vote.done ? '' : Math.max(0, Math.ceil(left / 1000)) + '초';
+    if (vote.done) return;
+    if (vote.guest) { if (left < -5000) cancelVote('응답 없음'); return; }
+    if (left <= 0) {
+      if (vote.online) sendVote('cancel', 'timeout');
+      cancelVote('시간 초과');
+    }
+  }
+  function renderVote() {
+    if (!vote) return;
+    $('vote').hidden = false;
+    $('voteTitle').textContent = vote.done ? '모두 찬성했어요!' : voteTitle(vote.prop);
+    var box = $('voteRows'); box.textContent = '';
+    vote.sides.forEach(function (s) {
+      var row = el('div', 'row'); row.appendChild(el('span', 'lb', s.label));
+      if (s.val) row.appendChild(el('span', s.val > 0 ? 'yes' : 'no', s.val > 0 ? '✔ 찬성' : '✖ 반대'));
+      else if (s.can && !vote.done) {
+        [['찬성', true, 'btn main'], ['반대', false, 'btn']].forEach(function (x) {
+          var b = el('button', x[2], x[0]); b.type = 'button';
+          b.setAttribute('aria-label', s.label + ' ' + x[0]);
+          b.onclick = function () { cast(s.key, x[1]); };
+          row.appendChild(b);
+        });
+      } else row.appendChild(el('span', 'wait', s.key === 'ai' && s.busy ? '고민 중…' : '기다리는 중…'));
+      box.appendChild(row);
+    });
+    tickVote();
+  }
+  function side(key) { return vote.sides.filter(function (s) { return s.key === key; })[0]; }
+  function cast(key, yes) {
+    if (!vote || vote.done) return;
+    var s = side(key); if (!s || s.val) return;
+    if (vote.guest) {
+      if (yes) net.agreed = true;
+      s.val = yes ? 1 : -1; renderVote();
+      netSend({ t: 'ballot', req: false, id: vote.id, yes: yes, loadout: yes ? myLoadout() : null });
+      return;
+    }
+    s.val = yes ? 1 : -1;
+    if (key === 'me' && yes && !vote.online) {
+      var v = vote, ai = side('ai'); ai.busy = true;
+      setTimeout(function () { if (vote === v) cast('ai', true); }, 1200);
+    }
+    countVote();
+  }
+  function countVote() {
+    var no = vote.sides.filter(function (s) { return s.val < 0; })[0], v = vote;
+    if (no) {
+      if (vote.online) sendVote('cancel', 'no');
+      cancelVote(no.label + ' 반대');
+      return;
+    }
+    vote.done = vote.sides.every(function (s) { return s.val > 0; });
+    renderVote();
+    if (vote.online) sendVote(vote.done ? 'pass' : 'open');
+    if (vote.done) setTimeout(function () { // 모두 찬성한 모습을 잠깐 보여준다
+      if (vote !== v) return;
+      closeVote();
+      if (v.prop.end) endOnline(v.prop.mode);
+      else if (v.online) hostStart(v.prop.skillsOn);
+      else newLocalGame();
+    }, 800);
+  }
+  function propose(prop) {
+    if (vote) { toast('이미 투표 중이에요'); return; }
+    if (mode === 'online') {
+      if (!net.ready) { toast('상대와 연결된 뒤에 할 수 있어요'); return; }
+      if (net.host) {
+        openVote({ online: true, id: ++voteSeq, prop: prop, sides: onlineSides(1, 0) });
+        sendVote('open');
+      } else {
+        net.wantMode = prop.end ? prop.mode : null; net.agreed = true; net.asked = prop;
+        openVote({ guest: true, id: 0, prop: prop, sides: onlineSides(0, 1) });
+        netSend({ t: 'ballot', req: true, id: 0, yes: true, skillsOn: prop.skillsOn, end: !!prop.end, loadout: myLoadout() });
+      }
+      return;
+    }
+    openVote({ prop: prop, sides: aiColor()
+      ? [{ key: 'me', label: '나', val: 0, can: true }, { key: 'ai', label: 'AI', val: 0 }]
+      : [{ key: 'b', label: '흑', val: 0, can: true }, { key: 'w', label: '백', val: 0, can: true }] });
+  }
+  function onlineSides(h, g) {
+    var a = { key: 'host', label: net.host ? '나' : '상대', val: h, can: net.host };
+    var b = { key: 'guest', label: net.host ? '상대' : '나', val: g, can: !net.host };
+    return net.host ? [a, b] : [b, a];
+  }
+  function askRestart() { propose({ skillsOn: opts.skillsOn }); }
+  function sendVote(st, why) {
+    netSend({ t: 'vote', st: st, why: why || '', id: vote.id, host: side('host').val, guest: side('guest').val,
+      left: Math.max(0, vote.end - Date.now()), skillsOn: vote.prop.skillsOn, end: !!vote.prop.end });
+  }
+  function onBallot(m) { // 방장이 받음
+    if (!net.host || !net.ready) return;
+    var yes = m.yes === true;
+    if (m.req === true) {
+      if (vote && vote.done) return;
+      var prop = { skillsOn: m.skillsOn === true, end: m.end === true };
+      if (!vote) openVote({ online: true, id: ++voteSeq, prop: prop, sides: onlineSides(0, 1) });
+      else if (vote.prop.skillsOn !== prop.skillsOn || !!vote.prop.end !== prop.end) { sendVote('open'); return; } // 제안이 다르면 방장 투표가 우선
+      else side('guest').val = 1;
+      yes = true;
+    } else {
+      if (!vote || vote.done || m.id !== vote.id || side('guest').val) return;
+      side('guest').val = yes ? 1 : -1;
+    }
+    if (yes) net.peerLo = Skills.cleanLoadout(m.loadout);
+    countVote();
+  }
+  function onVote(m) { // 손님이 받음
+    if (net.host || !net.ready || !Number.isInteger(m.id)) return;
+    if (m.st === 'cancel') {
+      net.agreed = false;
+      if (vote) cancelVote(m.why === 'timeout' ? '시간 초과' : m.guest === -1 ? '나 반대' : '상대 반대');
+      return;
+    }
+    var val = function (x) { return x === 1 ? 1 : x === -1 ? -1 : 0; };
+    if (m.st === 'open') {
+      var left = Number.isFinite(m.left) ? Math.min(VOTE_MS, Math.max(1, m.left)) : VOTE_MS;
+      var prop = { skillsOn: m.skillsOn === true, end: m.end === true }, g = val(m.guest);
+      // 내가 보낸 같은 제안이 가는 중이면(동시 요청) 이미 찬성한 것
+      var asked = net.asked && net.asked.skillsOn === prop.skillsOn && !!net.asked.end === prop.end;
+      if (asked) net.agreed = true; else if (g !== 1) net.agreed = false;
+      if (g === 1 || !asked) net.asked = null; else g = 1;
+      openVote({ guest: true, id: m.id, ms: left, prop: prop, sides: onlineSides(val(m.host), g) });
+    } else if (m.st === 'pass' && net.agreed) {
+      if (m.end === true) { endOnline(net.wantMode); return; }
+      net.awaitStart = true;
+      if (!vote) openVote({ guest: true, id: m.id, prop: { skillsOn: m.skillsOn === true }, sides: onlineSides(1, 1) });
+      vote.done = true; side('host').val = side('guest').val = 1; renderVote();
+    }
+  }
+  function endOnline(next) {
+    toast('온라인 대국을 끝냈어요', 2000);
+    setMode(next && next !== 'online' ? next : 'pvp');
+  }
+
+  // ---------- 상태 표시 ----------
   var REASONS = {
     open: '첫 수 · 천원', five: '오목 완성!', block: '반드시 막아야 함', win4: '필승 (열린 4 / 4-4)',
     vcf: '필승 연속 4 (VCF)', winline: '필승 수순 발견', defend: '상대 필승 수순 차단', search: '최선 수'
   };
   function updateHintBar() {
-    var el = document.getElementById('hintBar');
-    if (!hintOn || over || !isHumanTurn()) { el.style.display = 'none'; return; }
-    el.style.display = 'block';
-    if (!hint) { el.textContent = 'AI 분석 중…'; return; }
+    var e = $('hintBar');
+    if (!hintWanted()) { e.style.display = 'none'; return; }
+    e.style.display = 'block';
+    if (!hint) { e.textContent = 'AI 분석 중…'; return; }
     var t = 'AI 추천 ' + coord(hint.move) + ' · ' + (REASONS[hint.reason] || '최선 수');
     if (hint.reason === 'search' || hint.reason === 'defend') t += ' (깊이 ' + hint.depth + ')';
     if (hint.score < -5000000) t += ' · 불리';
-    el.textContent = t;
+    e.textContent = t;
   }
-
   function updateStatus() {
-    var c = turn(), msg = document.getElementById('msg'), small = document.getElementById('small'), dot = document.getElementById('turnDot');
-    var name = function (col) { return col === 1 ? '흑' : '백'; };
-    if (over) {
-      if (winCells) {
-        var w = board[moves[moves.length - 1]];
+    var c = match.turn, msg = $('msg'), small = $('small'), dot = $('turnDot');
+    if (match.over) {
+      var w = match.winner;
+      if (w === 1 || w === 2) {
         dot.className = 'dot ' + (w === 1 ? 'b' : 'w');
-        msg.textContent = name(w) + ' 승리!';
-        if (aiColor()) msg.textContent = (w === aiColor() ? 'AI 승리' : '당신의 승리!') + ' (' + name(w) + ')';
-        if (mode === 'online') msg.textContent = (w === net.myColor ? '승리!' : '패배') + ' (' + name(w) + ')';
-      } else { msg.textContent = '무승부'; }
-      small.textContent = moves.length + '수 · 새 게임을 눌러주세요';
+        msg.textContent = colorName(w) + ' 승리!';
+        if (aiColor()) msg.textContent = (w === aiColor() ? 'AI 승리' : '당신의 승리!') + ' (' + colorName(w) + ')';
+        if (mode === 'online') msg.textContent = (w === net.myColor ? '승리!' : '패배') + ' (' + colorName(w) + ')';
+      } else msg.textContent = '무승부';
+      small.textContent = actions.length + '수 · 재시작을 눌러 투표하세요';
       return;
     }
     dot.className = 'dot ' + (c === 1 ? 'b' : 'w');
-    msg.textContent = thinking ? 'AI 생각 중…' : name(c) + ' 차례';
-    if (mode === 'online') {
-      if (!net.connected) msg.textContent = '상대를 기다리는 중';
-      else msg.textContent = (c === net.myColor ? '내 차례' : '상대 차례') + ' (' + name(c) + ')';
+    msg.textContent = vote ? '투표 중' : thinking ? 'AI 생각 중…' : colorName(c) + ' 차례';
+    if (mode === 'online' && !vote) {
+      if (!net.ready) msg.textContent = '상대를 기다리는 중';
+      else msg.textContent = (c === net.myColor ? '내 차례' : '상대 차례') + ' (' + colorName(c) + ')';
     }
-    small.textContent = (moves.length + 1) + '수째' + (moves.length ? ' · 직전 ' + coord(moves[moves.length - 1]) : '');
+    var last = actions[actions.length - 1];
+    small.textContent = (actions.length + 1) + '수째' + (!last ? '' : last.t === 'place' ? ' · 직전 ' + coord(last.p) : ' · 직전 스킬');
   }
+  function updatePlayers() {
+    var box = $('players'); box.textContent = '';
+    [1, 2].forEach(function (c) {
+      var d = el('div', 'pl' + (!match.over && match.turn === c ? ' now' : '')), f = el('div', 'face ' + (c === 1 ? 'b' : 'w'));
+      var lk = looks[c], ch = lk && Characters.get(lk.id);
+      if (ch) f.innerHTML = Characters.portrait(lk.id, lk.skin);
+      else f.style.background = c === 1 ? '#222' : '#ece8e0';
+      var w = el('div', 'who'); w.appendChild(el('b', '', ch ? ch.name : '기본 돌')); w.appendChild(document.createTextNode(sideName(c)));
+      d.appendChild(f); d.appendChild(w); box.appendChild(d);
+    });
+  }
+  function updateSkills() {
+    var box = $('skills'), had = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+    var c = mode === 'online' ? net.myColor : aiColor() ? 3 - aiColor() : match.turn;
+    box.textContent = '';
+    $('skillBox').hidden = !opts.skillsOn || (mode === 'online' && !net.ready);
+    if ($('skillBox').hidden) return;
+    $('skillTitle').textContent = mode === 'pvp' ? colorName(c) + ' 스킬' : '내 스킬';
+    var lo = opts.loadouts[c];
+    if (!lo) { box.appendChild(el('div', 'none', '장착한 캐릭터가 없어요. 로비에서 캐릭터를 뽑아 장착하면 다음 판부터 스킬을 쓸 수 있어요.')); return; }
+    var myTurn = !match.over && match.turn === c && isHumanTurn();
+    Skills.resolve(lo).forEach(function (s) {
+      var st = myTurn ? Match.canUse(match, s.id) : null;
+      var left = st ? st.left : Math.max(0, s.uses - ((match.used[c] || {})[s.id] || 0));
+      var why = match.over ? '' : vote ? '투표 중' : !myTurn ? '상대 차례' : st.ok ? '' : st.reason || '지금은 쓸 수 없어요';
+      var on = sel && sel.skill.id === s.id;
+      var b = el('button', 'sk' + (on ? ' on' : '')); b.type = 'button'; b.dataset.id = s.id;
+      b.disabled = !st || !st.ok || !canAct();
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.appendChild(el('span', 'ic', s.icon)); b.appendChild(el('span', 'nm', s.name));
+      b.appendChild(el('span', 'left', '남은 ' + left + '회')); b.appendChild(el('span', 'ds', s.desc));
+      if (why) b.appendChild(el('span', 'why', why));
+      b.onclick = function () { pickSkill(s); };
+      box.appendChild(b);
+      if (had === s.id) b.focus();
+    });
+  }
+  function updateControls() {
+    $('newBtn').disabled = !!vote || (mode === 'online' && !net.ready);
+    $('online').hidden = mode !== 'online';
+    $('levelBox').hidden = !aiColor();
+    [['modeSeg', mode], ['levelSeg', AiLevel.get()], ['styleSeg', skillsOn ? 'skill' : 'classic']].forEach(function (x) {
+      $(x[0]).querySelectorAll('button').forEach(function (b) {
+        var on = b.dataset.v === x[1];
+        b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        b.disabled = !!vote && mode === 'online';
+      });
+    });
+    $('ruleInfo').textContent = '5개 이상 이으면 승리. 금수는 없어요. ' +
+      (skillsOn ? '돌이 6개 이상 놓이면 캐릭터 스킬을 쓸 수 있어요.' : '클래식은 스킬 없이 돌만 놓아요.');
+    $('selBar').hidden = !sel;
+    if (sel) $('selMsg').textContent = sel.skill.name + ' · ' + (sel.skill.steps[sel.chosen.length] || '대상을 고르세요');
+  }
+  function refresh() { updateStatus(); updatePlayers(); updateSkills(); updateControls(); updateHintBar(); draw(); }
 
-  var RULE_INFO = {
-    renju: '렌주룰: 흑은 3-3, 4-4, 6목 이상(장목)이 금수입니다. 백은 제한 없음. 금수 자리는 × 로 표시됩니다.',
-    '33': '쌍삼 금지: 흑·백 모두 열린 3을 두 개 동시에 만드는 수(3-3)를 둘 수 없습니다.',
-    free: '자유룰: 금수 없이 5개 이상 이으면 승리합니다.'
-  };
+  // ---------- 스킬 대상 선택 ----------
+  function pickSkill(s) {
+    if (!canAct()) return;
+    if (sel && sel.skill.id === s.id) { cancelSel(); return; }
+    var st = Match.canUse(match, s.id);
+    if (!st.ok) { toast(st.reason || '지금은 쓸 수 없어요'); return; }
+    if (!s.steps.length) { act({ t: 'skill', skill: s.id, targets: [] }); return; }
+    var t = Match.targets(match, s.id, []);
+    if (!t.length) { toast('고를 수 있는 칸이 없어요'); return; }
+    sel = { skill: s, chosen: [], targets: t };
+    refresh();
+    var r = cv.getBoundingClientRect();
+    if (r.top < 0 || r.top > window.innerHeight * 0.5) cv.scrollIntoView({ block: 'start', behavior: REDUCED.matches ? 'auto' : 'smooth' });
+  }
+  function cancelSel() { if (sel) { sel = null; refresh(); } }
+  function pickTarget(p) {
+    if (sel.targets.indexOf(p) < 0) {
+      if (p === sel.chosen[sel.chosen.length - 1]) { sel.chosen.pop(); sel.targets = Match.targets(match, sel.skill.id, sel.chosen); refresh(); }
+      else toast('표시된 칸을 고르세요');
+      return;
+    }
+    var chosen = sel.chosen.concat(p), next = chosen.length < sel.skill.steps.length ? Match.targets(match, sel.skill.id, chosen) : [];
+    if (next.length) { sel.chosen = chosen; sel.targets = next; refresh(); return; }
+    act({ t: 'skill', skill: sel.skill.id, targets: chosen });
+  }
+  $('selCancel').onclick = cancelSel;
 
   // ---------- 그리기 ----------
-  var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  var cv = $('cv'), ctx = cv.getContext('2d');
   var S = 600, M = 0, G = 0, dpr = 1;
   function resize() {
-    var avail = Math.min(window.innerWidth - 40, window.innerHeight - 80, 760);
-    if (window.innerWidth > 900) avail = Math.min(window.innerWidth - 360, window.innerHeight - 80, 760);
-    S = Math.max(320, Math.floor(avail));
+    var w = document.documentElement.clientWidth, pad = w <= 480 ? 20 : 40;
+    var avail = Math.min(w - pad, window.innerHeight - 96, 760);
+    if (w > 900) avail = Math.min(w - 380, window.innerHeight - 96, 760);
+    S = Math.max(Math.min(320, w - pad), Math.floor(avail));
     dpr = window.devicePixelRatio || 1;
     cv.width = S * dpr; cv.height = S * dpr; cv.style.width = S + 'px'; cv.style.height = S + 'px';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -645,40 +1095,62 @@ var Engine = (function () {
     draw();
   }
   function px(i) { return M + i * G; }
-
-  function forbiddenCells() {
-    if (forbidCache) return forbidCache;
-    forbidCache = [];
-    var c = turn();
-    if (over || rule === 'free' || (rule === 'renju' && c !== 1) || !isHumanTurn()) return forbidCache;
-    var arr = Array.from(board);
-    for (var p = 0; p < N * N; p++) {
-      if (arr[p]) continue;
-      arr[p] = c;
-      var win = Engine.winLine(arr, p, c, rule);
-      arr[p] = 0;
-      if (!win && Engine.isForbidden(arr, p, c, rule)) forbidCache.push(p);
-    }
-    return forbidCache;
+  function cx(p) { return px(p % N); }
+  function cy(p) { return px((p / N) | 0); }
+  function ring(p, r, style, width) {
+    ctx.strokeStyle = style; ctx.lineWidth = width;
+    ctx.beginPath(); ctx.arc(cx(p), cy(p), r, 0, Math.PI * 2); ctx.stroke();
   }
 
   function stone(x, y, c, alpha) {
-    var r = G * 0.46;
+    var r = G * 0.46, lk = looks[c];
     ctx.save();
     ctx.globalAlpha = alpha == null ? 1 : alpha;
     if (alpha == null) {
       ctx.beginPath(); ctx.arc(x + r * 0.12, y + r * 0.16, r, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill();
     }
-    var g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
-    if (c === 1) { g.addColorStop(0, '#6b6b6b'); g.addColorStop(0.45, '#222'); g.addColorStop(1, '#050505'); }
-    else { g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, '#ecE8e0'); g.addColorStop(1, '#bdb6aa'); }
+    if (c === 3) statue(x, y, r);
+    else if (!lk || !Characters.drawStone(ctx, x, y, r, lk.id, lk.skin, c)) {
+      var g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+      if (c === 1) { g.addColorStop(0, '#6b6b6b'); g.addColorStop(0.45, '#222'); g.addColorStop(1, '#050505'); }
+      else { g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, '#ecE8e0'); g.addColorStop(1, '#bdb6aa'); }
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+    }
+    ctx.restore();
+  }
+  // 중립돌: 금 간 회색 석상
+  function statue(x, y, r) {
+    var g = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
+    g.addColorStop(0, '#a9aaa8'); g.addColorStop(1, '#65686a');
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+    ctx.lineWidth = Math.max(1.5, r * 0.12); ctx.strokeStyle = '#45484a'; ctx.stroke();
+    ctx.fillStyle = '#7f8283';
+    ctx.beginPath(); ctx.arc(x, y - r * 0.22, r * 0.28, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y + r * 0.62, r * 0.5, Math.PI, 0); ctx.fill();
+    ctx.lineWidth = Math.max(1, r * 0.08); ctx.strokeStyle = '#3b3e40';
+    ctx.beginPath(); ctx.moveTo(x + r * 0.5, y - r * 0.8); ctx.lineTo(x + r * 0.2, y - r * 0.35); ctx.lineTo(x + r * 0.45, y); ctx.lineTo(x + r * 0.12, y + r * 0.5); ctx.stroke();
+  }
+  // 봉인: 발톱 자국 + 자물쇠 + 남은 턴. 테두리 색이 봉인을 건 쪽
+  function drawSeal(s) {
+    var x = cx(s.p), y = cy(s.p), r = G * 0.42;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = 'rgba(92,24,16,.82)'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = s.by === 1 ? '#0b0b0b' : '#fff'; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,140,110,.55)'; ctx.lineWidth = Math.max(1, r * 0.13); ctx.lineCap = 'round';
+    [-0.45, 0, 0.45].forEach(function (k) { ctx.beginPath(); ctx.moveTo(x + r * (k + 0.2), y - r * 0.65); ctx.lineTo(x + r * (k - 0.2), y + r * 0.65); ctx.stroke(); });
+    ctx.strokeStyle = '#ffe2b0'; ctx.fillStyle = '#ffe2b0';
+    ctx.beginPath(); ctx.arc(x, y - r * 0.15, r * 0.24, Math.PI, 0); ctx.stroke();
+    ctx.fillRect(x - r * 0.36, y - r * 0.12, r * 0.72, r * 0.56);
+    ctx.font = '700 ' + Math.max(9, r * 0.62) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.beginPath(); ctx.arc(x + r * 0.75, y + r * 0.7, Math.max(6.5, r * 0.45), 0, Math.PI * 2); ctx.fillStyle = '#1b1712'; ctx.fill();
+    ctx.fillStyle = '#ffe2b0'; ctx.fillText(String(s.left), x + r * 0.75, y + r * 0.74);
     ctx.restore();
   }
 
   var pulse = 0;
   function draw() {
+    var b = match.board, p;
     // 판
     var g = ctx.createLinearGradient(0, 0, S, S);
     g.addColorStop(0, '#e2b469'); g.addColorStop(0.5, '#d9a75a'); g.addColorStop(1, '#c99549');
@@ -707,42 +1179,52 @@ var Engine = (function () {
       ctx.fillText(LETTERS[i], px(i), M * 0.42);
       ctx.fillText(String(N - i), M * 0.42, px(i));
     }
-    // 금수
-    var fb = forbiddenCells();
-    ctx.strokeStyle = 'rgba(190,30,20,.8)'; ctx.lineWidth = 2;
-    fb.forEach(function (p) {
-      var x = px(p % N), y = px((p / N) | 0), d = G * 0.18;
-      ctx.beginPath(); ctx.moveTo(x - d, y - d); ctx.lineTo(x + d, y + d); ctx.moveTo(x + d, y - d); ctx.lineTo(x - d, y + d); ctx.stroke();
+    // 봉인, 돌
+    match.seals.forEach(function (s) { if (!b[s.p]) drawSeal(s); });
+    for (p = 0; p < N * N; p++) if (b[p]) stone(cx(p), cy(p), b[p]);
+    // 직전 스킬이 바꾼 칸
+    ctx.save();
+    fx.forEach(function (e) {
+      if (!(e.p >= 0) || e.type === 'reveal' || e.type === 'win' || e.type === 'draw') return;
+      ctx.setLineDash(b[e.p] ? [] : [4, 3]);
+      ring(e.p, G * 0.49, '#b0231c', 2);
+      if (e.from >= 0 && !b[e.from]) { ctx.setLineDash([4, 3]); ring(e.from, G * 0.4, 'rgba(176,35,28,.7)', 2); }
     });
-    // 돌
-    for (var p = 0; p < N * N; p++) if (board[p]) stone(px(p % N), px((p / N) | 0), board[p]);
-    // 마지막 수
-    if (moves.length) {
-      var lp = moves[moves.length - 1];
+    ctx.restore();
+    // 마지막 수 (캐릭터 돌은 얼굴을 가리지 않게 아래쪽에)
+    var lp = match.lastCell;
+    if (lp >= 0 && b[lp]) {
+      var o = looks[b[lp]] ? G * 0.36 : 0;
       ctx.fillStyle = '#e8413a';
-      ctx.beginPath(); ctx.arc(px(lp % N), px((lp / N) | 0), G * 0.1, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(cx(lp) + o, cy(lp) + o, G * 0.1 + (o ? 1 : 0), 0, Math.PI * 2); ctx.fill();
+      if (o) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke(); }
     }
     // 승리 줄
-    if (winCells) {
-      ctx.strokeStyle = '#ff5a4a'; ctx.lineWidth = 3;
-      winCells.forEach(function (q) { ctx.beginPath(); ctx.arc(px(q % N), px((q / N) | 0), G * 0.47, 0, Math.PI * 2); ctx.stroke(); });
+    if (match.winCells) match.winCells.forEach(function (q) { ring(q, G * 0.47, '#ff5a4a', 3); });
+    // 스킬 대상
+    var a = REDUCED.matches ? 0.85 : 0.65 + 0.3 * Math.sin(pulse);
+    if (sel) {
+      sel.targets.forEach(function (q) {
+        ctx.fillStyle = 'rgba(20,120,150,' + (b[q] ? 0.12 : 0.22) + ')';
+        ctx.beginPath(); ctx.arc(cx(q), cy(q), G * 0.44, 0, Math.PI * 2); ctx.fill();
+        ring(q, G * 0.46, 'rgba(0,105,140,' + a + ')', 2.5);
+      });
+      sel.chosen.forEach(function (q) { ring(q, G * 0.47, '#7a1fa0', 4); });
+      return;
     }
     // 마우스 미리보기
-    if (!over && hover >= 0 && !board[hover] && isHumanTurn() && fb.indexOf(hover) < 0) stone(px(hover % N), px((hover / N) | 0), turn(), 0.45);
+    if (hover >= 0 && !b[hover] && canAct() && !sealedFor(hover, match.turn)) stone(cx(hover), cy(hover), match.turn, 0.45);
     // AI 힌트
-    if (hintOn && hint && !over && isHumanTurn() && !board[hint.move]) {
-      var hx = px(hint.move % N), hy = px((hint.move / N) | 0), a = 0.55 + 0.35 * Math.sin(pulse);
-      stone(hx, hy, turn(), 0.35);
-      ctx.save();
-      ctx.strokeStyle = 'rgba(70,225,120,' + a + ')'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(hx, hy, G * (0.5 + 0.05 * Math.sin(pulse)), 0, Math.PI * 2); ctx.stroke();
-      ctx.restore();
+    if (hint && hintWanted() && !b[hint.move]) {
+      stone(cx(hint.move), cy(hint.move), match.turn, 0.35);
+      ring(hint.move, G * (0.5 + (REDUCED.matches ? 0 : 0.05 * Math.sin(pulse))), 'rgba(20,150,70,' + a + ')', 3);
     }
   }
   function loop() {
-    if (hintOn && hint && !over) { pulse += 0.12; draw(); }
+    if (!REDUCED.matches && !Lobby.isOpen() && (sel || (hint && hintWanted()))) { pulse += 0.12; draw(); }
     requestAnimationFrame(loop);
   }
+  Characters.onReady = function () { draw(); };
 
   // ---------- 입력 ----------
   function cellAt(e) {
@@ -755,14 +1237,19 @@ var Engine = (function () {
   cv.addEventListener('mouseleave', function () { hover = -1; draw(); });
   cv.addEventListener('click', function (e) {
     var p = cellAt(e);
-    if (p < 0 || over || !isHumanTurn() || thinking) return;
-    if (play(p) && mode === 'online') netSend({ t: 'move', moves: moves.slice() });
+    if (vote) { toast('투표가 끝나면 이어서 둘 수 있어요'); return; }
+    if (p < 0 || !canAct()) return;
+    if (sel) { pickTarget(p); return; }
+    if (match.board[p]) return;
+    act({ t: 'place', p: p });
   });
 
-  // Shift → A → S 순서로 누르면 AI 힌트 켜기/끄기
+  // Shift → A → S 순서로 누르면 AI 힌트 켜기/끄기, Esc는 스킬 선택 취소/결과 창 닫기
   var seq = [], lastKey = 0, TARGET = 'Shift,KeyA,KeyS';
   document.addEventListener('keydown', function (e) {
     if (e.repeat) return;
+    if (Lobby.isOpen() || cuts) { seq = []; return; }
+    if (e.key === 'Escape') { if (!$('result').hidden) $('result').hidden = true; else cancelSel(); return; }
     var k = (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.key === 'Shift') ? 'Shift' : e.code;
     var t = Date.now();
     if (t - lastKey > 1500) seq = [];
@@ -772,115 +1259,168 @@ var Engine = (function () {
     if (seq.join(',') === TARGET) {
       seq = [];
       hintOn = !hintOn;
-      document.getElementById('led').classList.toggle('on', hintOn);
+      $('led').classList.toggle('on', hintOn);
       toast(hintOn ? 'AI ON' : 'AI OFF');
-      hint = null;
-      if (hintOn && !over && isHumanTurn()) askAI('hint', 1200);
-      else if (!hintOn && pending && pending.purpose === 'hint') { reqId++; pending = null; }
+      if (!thinking) { // AI가 두는 중이면 그 계산은 건드리지 않는다
+        if (!hintWanted()) { reqId++; pending = null; hint = null; }
+        else if (!hint && !pending) askAI('hint', 1200);
+      }
       updateHintBar(); draw();
     }
   });
 
   var toastTimer;
-  function toast(t) {
-    var el = document.getElementById('toast');
-    el.textContent = t; el.classList.add('show');
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1100);
+  function toast(t, ms) {
+    var e = $('toast');
+    e.textContent = t; e.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { e.classList.remove('show'); }, ms || 1400);
   }
 
   function seg(id, cb) {
-    var el = document.getElementById(id);
-    el.addEventListener('click', function (e) {
-      var b = e.target.closest('button'); if (!b) return;
-      el.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
-      cb(b.dataset.v);
-    });
+    $(id).addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) cb(b.dataset.v); });
   }
-  seg('modeSeg', function (v) {
-    if (mode === 'online' && v !== 'online') netLeave();
-    mode = v;
-    document.getElementById('online').hidden = v !== 'online';
-    newGame();
-  });
-  seg('ruleSeg', function (v) {
-    rule = v; document.getElementById('ruleInfo').textContent = RULE_INFO[v];
-    if (mode === 'online' && net.connected) netSend({ t: 'new', rule: rule, yourColor: 3 - net.myColor });
-    newGame();
-  });
-  function setRuleUI() {
-    document.querySelectorAll('#ruleSeg button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === rule); });
-    document.getElementById('ruleInfo').textContent = RULE_INFO[rule];
+  function chooseMode(m) {
+    if (mode === 'online' && net.ready && m !== 'online') propose({ skillsOn: opts.skillsOn, end: true, mode: m });
+    else setMode(m);
   }
-  document.getElementById('newBtn').onclick = function () {
-    if (mode === 'online') {
-      if (!net.connected) return;
-      net.myColor = 3 - net.myColor; // 새 판마다 흑백 교대
-      netSend({ t: 'new', rule: rule, yourColor: 3 - net.myColor });
-      toast('새 게임 · 나는 ' + (net.myColor === 1 ? '흑' : '백'));
-      onState('연결됨! 나는 ' + (net.myColor === 1 ? '흑 (먼저 둠)' : '백'));
-    }
-    newGame();
-  };
+  seg('modeSeg', function (v) { if (v !== mode) chooseMode(v); });
+  seg('levelSeg', function (v) { // 두던 판은 그대로, 다음 AI 수부터 적용
+    if (v !== AiLevel.get()) { AiLevel.set(v); toast('다음 수부터 적용돼요'); }
+  });
+  seg('styleSeg', function (v) {
+    var on = v === 'skill';
+    if (on === skillsOn) return;
+    if (mode === 'online' && net.ready) { propose({ skillsOn: on }); return; }
+    skillsOn = on; newLocalGame();
+  });
+  $('newBtn').onclick = askRestart;
 
   // ---------- 온라인 대전 (WebRTC P2P · PeerJS) ----------
-  var net = { peer: null, conn: null, connected: false, myColor: 1, code: '' };
-  var PREFIX = 'omok5-gg-room-';
-  function $(id) { return document.getElementById(id); }
+  // hello: 로드아웃 교환 → 방장이 start로 판을 확정 → acts: 전체 액션 목록 → 어긋나면 sync
+  // 재시작 투표는 손님이 ballot을 보내고 방장이 집계해 vote로 알린다. 받은 값은 전부 검사한다.
+  var PROTO = 6, PREFIX = 'omok6-gg-room-';
+  var net = { peer: null, conn: null, host: false, ready: false, myColor: 0, gid: 0, code: '', sentLo: null, peerLo: null, awaitStart: false, agreed: false, asked: null, wantMode: null };
   function onState(t) { $('onState').textContent = t; }
   function showRoom(on) { $('onLobby').hidden = on; $('onRoom').hidden = !on; }
+  function myLoadout() { return (net.sentLo = Skills.cleanLoadout(Store.loadout('main'))); }
+  function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   function loadPeer(cb) {
     if (window.Peer) return cb();
     $('lobbyState').textContent = '연결 준비 중…';
     var s = document.createElement('script');
     s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
-    s.onload = cb;
+    s.onload = function () { if (mode === 'online') cb(); };
     s.onerror = function () { $('lobbyState').textContent = '연결 모듈을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'; };
     document.head.appendChild(s);
   }
   function netSend(m) { if (net.conn && net.conn.open) net.conn.send(m); }
   function netLeave() {
     var c = net.conn, p = net.peer;
-    net.peer = null; net.conn = null; net.connected = false;
+    net.peer = null; net.conn = null; net.ready = false;
+    closeVote();
     if (c) try { c.close(); } catch (e) {}
     if (p) try { p.destroy(); } catch (e) {}
     showRoom(false);
     $('lobbyState').textContent = '같은 주소로 접속한 친구와 4자리 방 코드로 대전해요.';
   }
-  function setupConn(c) {
-    net.conn = c;
-    c.on('data', onNet);
+  function setupConn(c, host) {
+    net.conn = c; net.host = host; net.ready = false; net.helloed = false;
+    net.myColor = 0; net.gid = 0; net.awaitStart = !host; net.agreed = false; net.asked = null; net.wantMode = null;
+    c.on('open', function () { if (net.conn === c) netSend({ t: 'hello', v: PROTO, loadout: myLoadout() }); });
+    c.on('data', function (m) { if (net.conn === c) onNet(m); });
     c.on('close', function () {
       if (net.conn !== c) return;
-      net.connected = false; onState('상대가 나갔어요. 나가기 후 다시 방을 만들어 주세요.');
-      toast('상대 연결 끊김'); updateStatus(); draw();
+      net.ready = false; sel = null;
+      onState(net.host ? '상대가 나갔어요. 같은 코드로 다시 들어올 수 있어요.' : '상대가 나갔어요. 나가기 후 다시 참가해 주세요.');
+      if (vote) cancelVote('상대 연결 끊김'); else { toast('상대 연결 끊김', 2600); refresh(); }
     });
   }
-  function startOnline() {
-    net.connected = true;
-    onState('연결됨! 나는 ' + (net.myColor === 1 ? '흑 (먼저 둠)' : '백') + ' · 새 게임을 누르면 흑백이 바뀌어요');
-    toast('상대와 연결됨');
-    newGame();
+  function dropConn(why) { netLeave(); $('lobbyState').textContent = why; toast(why, 2600); newLocalGame(); }
+
+  function hostStart(on) {
+    if (!net.ready && !net.helloed) return;
+    net.myColor = net.myColor ? 3 - net.myColor : 1; // 새 판마다 흑백 교대
+    net.gid++;
+    var lo = {}; lo[net.myColor] = Skills.cleanLoadout(Store.loadout('main')); lo[3 - net.myColor] = net.peerLo;
+    netSend({ t: 'start', gid: net.gid, yourColor: 3 - net.myColor, skillsOn: on, loadouts: lo });
+    beginOnline(on, lo);
+  }
+  function beginOnline(on, lo) {
+    net.ready = true; net.awaitStart = false; net.agreed = false; net.asked = null;
+    skillsOn = on;
+    var me = net.myColor === 1 ? '흑 (먼저 둠)' : '백';
+    onState('연결됨! 나는 ' + me + ' · 새 판마다 흑백이 바뀌어요');
+    toast('대국 시작 · 나는 ' + me, 2000);
+    startGame({ loadouts: lo, skillsOn: on }, { 1: lo[1], 2: lo[2] });
+  }
+  function onStart(m) {
+    if (net.host || !net.helloed || !net.awaitStart) return;
+    var c = net.myColor ? 3 - net.myColor : 2, raw = m.loadouts;
+    if (m.yourColor !== c || !Number.isInteger(m.gid) || typeof m.skillsOn !== 'boolean' || !raw || typeof raw !== 'object') { dropConn('상대와 게임 버전이 달라요.'); return; }
+    var lo = { 1: Skills.cleanLoadout(raw[1]), 2: Skills.cleanLoadout(raw[2]) };
+    if (!same(lo[c], net.sentLo)) { dropConn('상대와 게임 버전이 달라요.'); return; }
+    net.myColor = c; net.gid = m.gid;
+    beginOnline(m.skillsOn, lo);
+  }
+
+  function cleanActions(a) {
+    var isCell = function (p) { return Number.isInteger(p) && p >= 0 && p < N * N; };
+    if (!Array.isArray(a) || a.length > 1000) return null;
+    var out = [];
+    for (var i = 0; i < a.length; i++) {
+      var x = a[i];
+      if (!x || typeof x !== 'object') return null;
+      if (x.t === 'place' && isCell(x.p)) out.push({ t: 'place', p: x.p });
+      else if (x.t === 'skill' && typeof x.skill === 'string' && x.skill.length <= 40 && Array.isArray(x.targets) && x.targets.length <= 10 && x.targets.every(isCell))
+        out.push({ t: 'skill', skill: x.skill, targets: x.targets.slice() });
+      else return null;
+    }
+    return out;
+  }
+  // from번째부터 전부 color 차례에 한 액션이면 단계별 결과, 아니면 null
+  function stepsBy(m, list, from, color) {
+    var out = [];
+    for (var i = from; i < list.length; i++) {
+      if (m.over || m.turn !== color) return null;
+      var r = Match.apply(m, list[i]);
+      if (!r.ok) return null;
+      out.push(r); m = r.match;
+    }
+    return out;
+  }
+  function onActs(m, isSync) {
+    if (!net.ready || m.gid !== net.gid) return;
+    var list = cleanActions(m.actions), k = 0;
+    if (list) {
+      while (k < list.length && k < actions.length && same(list[k], actions[k])) k++;
+      if (k === actions.length && k === list.length) return;
+      if (k === actions.length && Match.replay(opts, list).ok) { // 상대 액션이 덧붙음
+        var st = stepsBy(match, list, k, 3 - net.myColor);
+        if (st) { st.forEach(function (r, i) { commit(list[k + i], r, false); }); return; }
+      }
+      if (isSync && k === list.length && !match.over) { // 상대가 내 마지막 액션을 거부함
+        var base = Match.replay(opts, list);
+        if (base.ok && stepsBy(base.match, actions, k, net.myColor)) {
+          actions = list; match = base.match; sel = null; fx = []; revealAt = -1;
+          toast('상대와 판을 다시 맞췄어요', 2000); afterChange();
+          return;
+        }
+      }
+    }
+    if (!isSync) netSend({ t: 'sync', gid: net.gid, actions: actions });
   }
   function onNet(m) {
-    if (!m || !m.t) return;
-    if (m.t === 'start' || m.t === 'new') {
-      net.myColor = m.yourColor; rule = m.rule; setRuleUI();
-      if (m.t === 'start') { startOnline(); return; }
-      toast('새 게임 · 나는 ' + (net.myColor === 1 ? '흑' : '백'));
-      onState('연결됨! 나는 ' + (net.myColor === 1 ? '흑 (먼저 둠)' : '백'));
-      newGame();
-    } else if (m.t === 'move' && Array.isArray(m.moves)) {
-      var same = m.moves.length === moves.length + 1;
-      for (var i = 0; same && i < moves.length; i++) if (moves[i] !== m.moves[i]) same = false;
-      if (same) { play(m.moves[m.moves.length - 1]); return; }
-      // 어긋나면 상대 기록으로 다시 맞춤
-      board = new Int8Array(N * N); moves = []; over = false; winCells = null;
-      m.moves.forEach(function (p) {
-        var c = turn(); board[p] = c; moves.push(p);
-        var l = Engine.winLine(board, p, c, rule); if (l) { over = true; winCells = l; }
-      });
-      afterChange();
-    }
+    if (!m || typeof m !== 'object') return;
+    if (m.t === 'hello') {
+      if (net.helloed) return;
+      if (m.v !== PROTO) { dropConn('상대와 게임 버전이 달라요.'); return; }
+      net.helloed = true; net.peerLo = Skills.cleanLoadout(m.loadout);
+      if (net.host) hostStart(skillsOn);
+    } else if (m.t === 'start') onStart(m);
+    else if (m.t === 'acts') onActs(m, false);
+    else if (m.t === 'sync') onActs(m, true);
+    else if (m.t === 'ballot') onBallot(m);
+    else if (m.t === 'vote') onVote(m);
   }
   function hostRoom() {
     loadPeer(function () {
@@ -891,18 +1431,14 @@ var Engine = (function () {
       $('codeOut').textContent = code; showRoom(true); onState('방 여는 중…');
       peer.on('open', function () { onState('친구에게 방 코드를 알려주세요. 기다리는 중…'); });
       peer.on('connection', function (c) {
+        if (net.peer !== peer) return;
         if (net.conn && net.conn.open) { c.on('open', function () { c.close(); }); return; }
-        setupConn(c);
-        c.on('open', function () {
-          net.myColor = 1;
-          c.send({ t: 'start', rule: rule, yourColor: 2 });
-          startOnline();
-        });
+        setupConn(c, true);
       });
       peer.on('error', function (e) {
         if (net.peer !== peer) return;
         if (e.type === 'unavailable-id') { hostRoom(); return; }
-        onState('오류: ' + e.type);
+        if (!net.ready) onState('오류: ' + e.type);
       });
     });
   }
@@ -914,9 +1450,9 @@ var Engine = (function () {
       var peer = new Peer();
       net.peer = peer; net.code = code;
       $('codeOut').textContent = code; showRoom(true); onState('방에 연결하는 중…');
-      peer.on('open', function () { setupConn(peer.connect(PREFIX + code, { reliable: true })); });
+      peer.on('open', function () { if (net.peer === peer && !net.conn) setupConn(peer.connect(PREFIX + code, { reliable: true }), false); });
       peer.on('error', function (e) {
-        if (net.peer !== peer) return;
+        if (net.peer !== peer || net.ready) return;
         onState(e.type === 'peer-unavailable' ? '그 코드의 방을 찾을 수 없어요. 나가기 후 다시 시도하세요.' : '오류: ' + e.type);
       });
     });
@@ -924,15 +1460,36 @@ var Engine = (function () {
   $('hostBtn').onclick = hostRoom;
   $('joinBtn').onclick = joinRoom;
   $('codeIn').addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') joinRoom(); });
-  $('leaveBtn').onclick = function () { netLeave(); newGame(); };
+  $('leaveBtn').onclick = function () { netLeave(); newLocalGame(); };
 
-  document.getElementById('undoBtn').onclick = undo;
-  document.getElementById('ruleInfo').textContent = RULE_INFO[rule];
+  // ---------- 로비 ----------
+  function openLobby() { cancelSel(); Lobby.open('home'); }
+  function showCoins() { $('coins').textContent = '🪙 ' + Store.get().coins; }
+  $('lobbyBtn').onclick = openLobby;
+  Lobby.onStart = function (m) {
+    if (['pvp', 'online', 'ai-white', 'ai-black'].indexOf(m) < 0) return;
+    if (m === 'online' && mode === 'online' && net.ready) askRestart();
+    else chooseMode(m);
+  };
+  Lobby.onClose = function () {
+    setTimeout(function () { // 대국 시작으로 닫혔다면 onStart가 먼저 처리된 뒤
+      if (Lobby.isOpen()) return;
+      var f = pendingEnd; pendingEnd = null;
+      if (f) { f(); return; }
+      // 아직 한 수도 두지 않은 판이면 새로 장착한 캐릭터를 바로 적용
+      if (mode === 'pvp' && !actions.length && !vote) newLocalGame();
+    }, 0);
+  };
+  Store.subscribe(showCoins);
+  showCoins();
 
   window.addEventListener('resize', resize);
   resize();
-  newGame();
+  newLocalGame();
   loop();
+  Account.onChange = function () { Lobby.refresh(); refresh(); };
+  Lobby.open('home');
+  Account.start();
 })();
 </script>
 </body>
