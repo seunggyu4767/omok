@@ -100,14 +100,13 @@ var Lobby = (function () {
     return '<div class="lob-home"><section class="lob-stage" aria-label="장착한 캐릭터">' + stage + '</section><section class="lob-start"><h2>대국 시작</h2><div class="lob-modes">' +
       MODES.map(function (m) {
         return btn('start', m.id, 'lob-mode', '<span class="lob-ico ' + m.stones + '" aria-hidden="true"><i class="lob-stone b"></i><i class="lob-stone w"></i></span><span><strong>' + m.name + '</strong><small>' + m.desc + '</small></span>');
-      }).join('') + '</div>' + levelPicker() + '<div class="lob-slots">' + slots + '</div><p class="lob-dim">이기면 AI전 50, 온라인 80, 2인 20 코인을 받아요. 숙련도 레벨이 오르면 코인 ' + Store.LEVEL_COINS + '을 더 받아요.</p></section></div>';
+      }).join('') + '</div>' + picker('level', 'AI 난이도', window.AiLevel) + picker('limit', '한 수 시간', window.TurnLimit) + '<div class="lob-slots">' + slots + '</div><p class="lob-dim">이기면 AI전 50, 온라인 80, 2인 20 코인을 받아요. 숙련도 레벨이 오르면 코인 ' + Store.LEVEL_COINS + '을 더 받아요. 온라인 대국 중에 나가면 코인 ' + Store.QUIT_COINS + '과 숙련도 ' + Store.QUIT_XP + '이 깎여요.</p></section></div>';
   }
 
-  function levelPicker() {
-    var L = window.AiLevel;
+  function picker(act, title, L) {
     if (!L) return '';
-    return '<div class="lob-level"><span id="lobLevel">AI 난이도</span><div class="lob-filter" role="group" aria-labelledby="lobLevel">' + L.list.map(function (x) {
-      return btn('level', x.id, '', x.name, ' aria-pressed="' + (L.get() === x.id) + '"');
+    return '<div class="lob-level"><span id="lob-' + act + '">' + title + '</span><div class="lob-filter" role="group" aria-labelledby="lob-' + act + '">' + L.list.map(function (x) {
+      return btn(act, x.id, '', x.name, ' aria-pressed="' + (L.get() === x.id) + '"');
     }).join('') + '</div></div>';
   }
 
@@ -302,6 +301,7 @@ var Lobby = (function () {
     account: function () { Account.show(); },
     start: function (v) { close(); if (Lobby.onStart) Lobby.onStart(v); },
     level: function (v) { AiLevel.set(v); render(); },
+    limit: function (v) { TurnLimit.set(v); render(); },
     draw: function (v) { draw(Number(v)); },
     reveal: function (v) { reveal(Number(v)); },
     skip: function () { revealAll(); },

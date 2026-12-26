@@ -7,6 +7,7 @@ var Store = (function () {
   var RATES = [['N', 60], ['R', 28], ['SR', 10], ['SSR', 2]];
   var DUP_SP = 1, DUP_REFUND = 20;
   var WIN_COINS = { ai: 50, online: 80, pvp: 20 };
+  var QUIT_COINS = 50, QUIT_XP = 20;
   var WIN_XP = 30, LEVEL_XP = 100, LEVEL_COINS = 100, MAX = 1e9;
   var IDS = ['pinocchio', 'redhood', 'robin', 'alice', 'hong', 'sherlock', 'dracula', 'medusa', 'franken', 'wukong', 'arthur', 'thor'];
 
@@ -209,6 +210,20 @@ var Store = (function () {
     return out;
   }
 
+  // ---------- 탈주 벌칙 ----------
+  // 레벨은 내리지 않는다. 내리면 다시 올릴 때 레벨업 코인을 또 받게 된다.
+  function penalize(charId) {
+    var s = get(), out = { coins: Math.min(s.coins, QUIT_COINS), xp: 0 };
+    s.coins -= out.coins;
+    if (known(charId) && has(s.owned, charId)) {
+      var c = s.owned[charId];
+      out.xp = Math.min(QUIT_XP, c.xp - (c.level - 1) * LEVEL_XP);
+      c.xp -= out.xp;
+    }
+    commit(s);
+    return out;
+  }
+
   function subscribe(fn) {
     subs.push(fn);
     return function () { subs = subs.filter(function (f) { return f !== fn; }); };
@@ -226,8 +241,8 @@ var Store = (function () {
   return {
     get: get, loadout: loadout, equip: equip, setSkin: setSkin, unlockNode: unlockNode,
     clean: clean, replace: function (raw) { commit(clean(raw)); }, // 계정 동기화용
-    draw: draw, reward: reward, subscribe: subscribe,
-    LEVEL_COINS: LEVEL_COINS, COST: COST, RATES: RATES,
+    draw: draw, reward: reward, penalize: penalize, subscribe: subscribe,
+    LEVEL_COINS: LEVEL_COINS, QUIT_COINS: QUIT_COINS, QUIT_XP: QUIT_XP, COST: COST, RATES: RATES,
     isPersistent: function () { sync(); return !memoryOnly; }
   };
 })();

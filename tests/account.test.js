@@ -74,3 +74,9 @@ test('저장소에서 저장이 사라지면 기기 진행으로 다시 올린�
   const c = cloud(), d = device(c); await d.Account.start(); win(d); await d.Account.signUp('minsu', 'secret-pass');
   c.docs = {}; const d2 = device(c, d.data); await d2.Account.start(); assert.equal(await coins(c), 150);
 });
+test('다른 탭에서 로그아웃하면 이 탭도 올리지 않고 로그아웃된다', async () => {
+  const c = cloud(), a = device(c); await a.Account.start(); await a.Account.signUp('minsu', 'secret-pass');
+  const b = device(c, a.data); await b.Account.start(); await b.Account.signOut(); win(b);
+  await a.Account.flush();
+  assert.equal(a.Account.info().name, null); assert.equal(a.data.has('omok.account'), false); assert.equal(await coins(c), 100);
+});

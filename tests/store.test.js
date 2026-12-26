@@ -193,3 +193,14 @@ test('다른 탭의 저장을 반영하고 덮어쓰지 않는다', () => {
   Store.reward({ mode: 'ai' });
   assert.deepEqual(seen, [500, 750]);
 });
+
+test('탈주 벌칙: 코인과 숙련도가 깎이고, 0 아래나 레벨 아래로는 내려가지 않는다', () => {
+  const { Store } = load({ save: save({ robin: char({ xp: 150, level: 2 }), thor: char({ xp: 110, level: 2 }) }, 120) });
+  assert.deepEqual(Store.penalize('robin'), { coins: 50, xp: 20 });
+  assert.equal(Store.get().owned.robin.xp, 130);
+  assert.deepEqual(Store.penalize('thor'), { coins: 50, xp: 10 }); // 레벨 2 시작점에서 멈춘다
+  assert.equal(Store.get().owned.thor.level, 2);
+  assert.deepEqual(Store.penalize('alice'), { coins: 20, xp: 0 }); // 미보유
+  assert.deepEqual(Store.penalize(null), { coins: 0, xp: 0 });
+  assert.equal(reload().get().coins, 0);
+});

@@ -490,3 +490,12 @@ else test('퍼즈 ' + GAMES + '판: 불변식', { timeout: 300000 }, async t => 
   t.diagnostic('canUse+targets 최대 ms ' + times.slice(0, 3).map(x => x[1] + ' ' + x[0].toFixed(1)).join(', ') + ' / 99.9% ' + times[times.length / 1000 | 0][0].toFixed(2));
   assert.ok(times[times.length / 1000 | 0][0] < 50);
 });
+
+test('시간 초과: 차례인 쪽이 지고, 그 뒤에는 둘 수 없고, 재현해도 같다', () => {
+  const opts = { loadouts: { 1: null, 2: null }, skillsOn: true };
+  const list = [{ t: 'place', p: 112 }, { t: 'timeout' }], r = Match.replay(opts, list);
+  assert.equal(r.ok, true); assert.equal(r.match.over, true); assert.equal(r.match.winner, 1); assert.equal(r.match.winCells, null);
+  assert.equal(Match.apply(r.match, { t: 'place', p: 0 }).ok, false);
+  assert.equal(Match.apply(r.match, { t: 'timeout' }).ok, false);
+  assert.equal(Match.apply(Match.create(opts), { t: 'timeout' }).match.winner, 2);
+});

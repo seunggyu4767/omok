@@ -5,6 +5,7 @@ var Account = (function () {
   var root = typeof window !== 'undefined' ? window : globalThis;
   var KEY = 'omok.account', API = 'https://mantledb.sh/v2/', ROUNDS = 300000;
   var sess = null;     // { uid: 저장 위치, name, key: 암호 열쇠, rev: 마지막으로 맞춘 클라우드 버전, synced: 그때의 내용 }
+  var stored = false;  // 로그인이 이 기기에 저장돼 있는지
   var choice = null;   // 이 기기와 클라우드 저장이 다를 때 { sess, cloud }
   var state = 'off', busy = false, timer = 0, queue = Promise.resolve();
   var box = null, tabNew = false, lastFocus = null, msg = '';
@@ -18,7 +19,14 @@ var Account = (function () {
   function mine() { return canon(Store.get()); }
   function isFresh() { var s = Store.get(); return s.coins === 100 && !Object.keys(s.owned).length; }
   function remember() {
-    try { if (sess) root.localStorage.setItem(KEY, JSON.stringify(sess)); else root.localStorage.removeItem(KEY); } catch (e) { /* 저장이 막히면 이번 접속 동안만 로그인 */ }
+    try { if (sess) root.localStorage.setItem(KEY, JSON.stringify(sess)); else root.localStorage.removeItem(KEY); stored = !!sess; } catch (e) { stored = false; /* 저장이 막히면 이번 접속 동안만 로그인 */ }
+  }
+  function follow() { // 다른 탭에서 로그아웃하거나 계정을 바꿨으면 따라간다. 아직 같은 계정이면 true
+    if (!sess || !stored) return !!sess;
+    var now = recall();
+    if (now && now.uid === sess.uid) return true;
+    clearTimeout(timer); timer = 0; choice = null; sess = now; stored = !!now; set(now ? 'ok' : 'out');
+    return false;
   }
   function recall() {
     try {
@@ -75,6 +83,7 @@ var Account = (function () {
   function once(fn) { queue = queue.then(fn, fn); return queue; } // 요청이 겹치지 않게 한 줄로
   function settle(s, first) { // 기기와 클라우드를 맞춘다
     return pull(s).then(function (cloud) {
+      if (!first && !follow()) return;
       if (!cloud) { s.rev = null; return push(s).then(function () { sess = s; remember(); set('ok'); }); }
       var here = mine(), there = canon(cloud.save);
       if (here === there || (first ? isFresh() : here === s.synced)) { adopt(s, cloud); set('ok'); return; }
@@ -86,10 +95,10 @@ var Account = (function () {
   function flush() {
     clearTimeout(timer); timer = 0;
     return once(function () {
-      if (!sess || choice) return;
+      if (!follow() || choice) return;
       var now = recall(); if (now && now.uid === sess.uid) { sess.rev = now.rev; sess.synced = now.synced; } // 다른 탭이 먼저 올렸을 수 있다
       if (mine() === sess.synced) { if (state !== 'ok') set('ok'); return; }
-      return push(sess).then(function () { remember(); set('ok'); }, function (e) { if (e.code === 'CONFLICT') return settle(sess).catch(trouble); trouble(e); });
+      return push(sess).then(function () { if (follow()) { remember(); set('ok'); } }, function (e) { if (e.code === 'CONFLICT') return settle(sess).catch(trouble); trouble(e); });
     });
   }
   function checkId(id, pw, pw2) {
@@ -205,10 +214,11 @@ var Account = (function () {
 
   function start() {
     if (!enabled()) return Promise.resolve();
-    sess = recall(); state = sess ? 'ok' : 'out';
+    sess = recall(); stored = !!sess; state = sess ? 'ok' : 'out';
     Store.subscribe(function () { if (sess && !choice && mine() !== sess.synced) { clearTimeout(timer); timer = setTimeout(flush, 1200); } });
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && timer) flush(); });
+      root.addEventListener('storage', function (e) { if (e.key === KEY || e.key === null) follow(); });
       root.addEventListener('online', function () { if (sess) flush(); });
     }
     return sess ? once(function () { return settle(sess).catch(trouble); }) : Promise.resolve();

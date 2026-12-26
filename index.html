@@ -74,6 +74,12 @@
   .code b { font-size: 26px; color: var(--accent); letter-spacing: 6px; margin-left: 8px; }
   .onstate { font-size: 12px; color: var(--muted); margin: 6px 0 10px; line-height: 1.5; }
   .info { margin-top: 12px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+  .clock { display: flex; align-items: center; gap: 10px; height: 30px; padding-bottom: 6px; font-size: 14px; }
+  .clock .dot { width: 14px; height: 14px; }
+  .clock .bar { flex: 1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .clock .bar i { display: block; height: 100%; background: var(--accent); }
+  .clock b { min-width: 40px; text-align: right; font-size: 16px; font-variant-numeric: tabular-nums; }
+  .clock.low b { color: #ff8a70; } .clock.low .bar i { background: #ff6a4d; }
   .under { min-height: 46px; padding-top: 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
   .hint-bar { font-size: 13px; color: #9fe3b0; background: rgba(20,30,22,.85); border: 1px solid rgba(120,220,150,.25); padding: 5px 12px; border-radius: 20px; text-align: center; display: none; }
   .sel-bar { display: flex; align-items: center; gap: 10px; font-size: 14px; background: #1c1814; border: 1px solid var(--accent); border-radius: 10px; padding: 4px 4px 4px 12px; }
@@ -105,6 +111,7 @@
 <body>
 <div class="wrap" id="game">
   <div class="board-box">
+    <div class="clock" id="clock" role="timer" aria-live="off" hidden><span class="dot b" id="clockDot"></span><span id="clockWho"></span><span class="bar"><i id="clockBar"></i></span><b id="clockLeft"></b></div>
     <canvas id="cv" aria-label="오목판"></canvas>
     <div class="under">
       <div class="sel-bar" id="selBar" hidden><span id="selMsg" aria-live="polite"></span><button class="btn" id="selCancel" type="button">취소</button></div>
@@ -166,6 +173,13 @@
         <button type="button" data-v="normal">보통</button>
         <button type="button" data-v="hard">어려움</button>
       </div>
+    </div>
+    <div class="t">한 수 시간</div>
+    <div class="seg" id="limitSeg">
+      <button type="button" data-v="0">없음</button>
+      <button type="button" data-v="15">15초</button>
+      <button type="button" data-v="30">30초</button>
+      <button type="button" data-v="60">60초</button>
     </div>
     <div class="t">대전 방식</div>
     <div class="seg" id="styleSeg">
@@ -634,6 +648,57 @@ var Engine = (function () {
     };
   })();
 
+  // ---------- 한 수 시간제한 (로비와 함께 쓴다) ----------
+  var TurnLimit = window.TurnLimit = (function () {
+    var KEY = 'omok.limit', IDS = ['0', '15', '30', '60'], cur = '30';
+    try { var v = localStorage.getItem(KEY); if (IDS.indexOf(v) >= 0) cur = v; } catch (e) { /* 저장이 막히면 이번 접속 동안만 기억 */ }
+    return {
+      list: [{ id: '0', name: '없음' }, { id: '15', name: '15초' }, { id: '30', name: '30초' }, { id: '60', name: '60초' }],
+      get: function () { return cur; },
+      sec: function () { return Number(cur); },
+      valid: function (n) { return typeof n === 'number' && IDS.indexOf(String(n)) >= 0; },
+      set: function (id) {
+        if (IDS.indexOf(id) < 0) return;
+        cur = id;
+        try { localStorage.setItem(KEY, id); } catch (e) { /* 위와 같음 */ }
+        if (mode !== 'online') { opts.limit = Number(id); resetClock(); } // 온라인은 방장의 설정으로 다음 판부터
+        refresh();
+      }
+    };
+  })();
+  // 시간을 넘기면 { t: 'timeout' } 액션으로 진다. 온라인에서는 각자 자기 차례를 재고,
+  // 상대가 멈춰서 스스로 끝내지 못하면 GRACE만큼 더 기다린 뒤 이쪽에서 끝낸다.
+  var GRACE = 10000, clock = { left: 0, last: 0, warned: false };
+  function resetClock() { clock.left = (opts.limit || 0) * 1000; clock.last = Date.now(); clock.warned = false; }
+  function clockRuns() {
+    if (!opts.limit || match.over || vote || cuts) return false;
+    if (mode === 'online') return net.ready;
+    // 혼자 쓰는 화면에서는 첫 수 전, AI 차례, 로비나 다른 탭을 보는 동안 멈춘다
+    return actions.length > 0 && match.turn !== aiColor() && !Lobby.isOpen() && document.visibilityState !== 'hidden';
+  }
+  function tickClock() {
+    var now = Date.now(), d = now - clock.last, mine = isHumanTurn();
+    clock.last = now;
+    if (clockRuns()) {
+      clock.left -= mode === 'online' ? d : Math.min(d, 1000); // 절전에서 깨어났을 때 바로 지지 않게
+      if (clock.left <= (mine ? 0 : -GRACE)) { act({ t: 'timeout' }); return; }
+      if (mine && !clock.warned && opts.limit > 10 && clock.left <= 10000) { clock.warned = true; toast('10초 남았어요'); }
+    }
+    drawClock();
+  }
+  function drawClock() {
+    var off = !opts.limit || (mode === 'online' && !net.ready);
+    $('clock').hidden = off;
+    if (off) return;
+    var s = Math.max(0, Math.ceil(clock.left / 1000)), c = match.turn;
+    $('clock').classList.toggle('low', !match.over && s <= 5);
+    $('clockDot').className = 'dot ' + (c === 1 ? 'b' : 'w');
+    $('clockWho').textContent = match.over ? '대국 끝' : sideName(c);
+    $('clockLeft').textContent = s + '초';
+    $('clockBar').style.width = Math.max(0, Math.min(100, clock.left / opts.limit / 10)) + '%';
+  }
+  setInterval(tickClock, 200);
+
   // ---------- AI 워커 ----------
   var worker = null, reqId = 0, pending = null;
   try {
@@ -687,7 +752,7 @@ var Engine = (function () {
   function startGame(o, lk) {
     opts = o; looks = lk;
     endTok++; pendingEnd = null; rewarded = false;
-    actions = []; match = Match.create(opts);
+    actions = []; match = Match.create(opts); resetClock();
     revealAt = -1; fx = []; sel = null;
     closeVote();
     Cutscene.stop();
@@ -704,7 +769,7 @@ var Engine = (function () {
       var mine = lo[3 - ai], pool = Characters.list.filter(function (c) { return !mine || c.id !== mine.id; });
       if (pool.length) lk[ai] = { id: pool[Math.floor(Math.random() * pool.length)].id, skin: 'base' };
     }
-    startGame({ loadouts: lo, skillsOn: skillsOn }, lk);
+    startGame({ loadouts: lo, skillsOn: skillsOn, limit: TurnLimit.sec() }, lk);
   }
   function setMode(m) {
     if (mode === 'online' && m !== 'online') netLeave();
@@ -724,6 +789,8 @@ var Engine = (function () {
   function commit(a, r, mine) {
     var by = match.turn, ev = r.events || [];
     actions.push(a); match = r.match; sel = null;
+    if (match.turn !== by) resetClock();
+    if (a.t === 'timeout') toast(sideName(by) + ' 시간 초과!', 2600);
     fx = a.t === 'skill' ? ev : [];
     if (mine && ev.some(function (e) { return e.type === 'reveal'; })) revealAt = actions.length;
     if (a.t === 'skill' && looks[by]) {
@@ -748,6 +815,8 @@ var Engine = (function () {
   }
 
   // ---------- 승리 ----------
+  function timedOut() { var a = actions[actions.length - 1]; return !!a && a.t === 'timeout'; }
+  function moves() { return actions.length - (timedOut() ? 1 : 0) + '수'; }
   function sideName(c) {
     if (mode === 'online') return (c === net.myColor ? '나' : '상대') + ' (' + colorName(c) + ')';
     if (aiColor()) return (c === aiColor() ? 'AI' : '나') + ' (' + colorName(c) + ')';
@@ -777,7 +846,7 @@ var Engine = (function () {
     $('resFace').hidden = !look;
     var ch = look && Characters.get(look.id);
     $('resTitle').textContent = w === 1 || w === 2 ? (won ? name + ' 승리!' : '패배') : '무승부';
-    $('resSub').textContent = w === 1 || w === 2 ? (won ? '' : name + '의 승리 · ') + (ch ? ch.name + ' · ' : '') + actions.length + '수' : actions.length + '수';
+    $('resSub').textContent = w === 1 || w === 2 ? (won ? '' : name + '의 승리 · ') + (ch ? ch.name + ' · ' : '') + (timedOut() ? '시간 초과 · ' : '') + moves() : moves();
     var g = $('resGain'); g.textContent = ''; g.hidden = !gain;
     if (gain) {
       [['코인', gain.coins], ['SP', gain.sp], ['숙련도', gain.xp]].forEach(function (x) {
@@ -986,7 +1055,7 @@ var Engine = (function () {
         if (aiColor()) msg.textContent = (w === aiColor() ? 'AI 승리' : '당신의 승리!') + ' (' + colorName(w) + ')';
         if (mode === 'online') msg.textContent = (w === net.myColor ? '승리!' : '패배') + ' (' + colorName(w) + ')';
       } else msg.textContent = '무승부';
-      small.textContent = actions.length + '수 · 재시작을 눌러 투표하세요';
+      small.textContent = (timedOut() ? '시간 초과 · ' : '') + moves() + ' · 재시작을 눌러 투표하세요';
       return;
     }
     dot.className = 'dot ' + (c === 1 ? 'b' : 'w');
@@ -1039,7 +1108,7 @@ var Engine = (function () {
     $('newBtn').disabled = !!vote || (mode === 'online' && !net.ready);
     $('online').hidden = mode !== 'online';
     $('levelBox').hidden = !aiColor();
-    [['modeSeg', mode], ['levelSeg', AiLevel.get()], ['styleSeg', skillsOn ? 'skill' : 'classic']].forEach(function (x) {
+    [['modeSeg', mode], ['levelSeg', AiLevel.get()], ['limitSeg', TurnLimit.get()], ['styleSeg', skillsOn ? 'skill' : 'classic']].forEach(function (x) {
       $(x[0]).querySelectorAll('button').forEach(function (b) {
         var on = b.dataset.v === x[1];
         b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -1047,11 +1116,13 @@ var Engine = (function () {
       });
     });
     $('ruleInfo').textContent = '5개 이상 이으면 승리. 금수는 없어요. ' +
+      (opts.limit ? '한 수에 ' + opts.limit + '초를 넘기면 져요. ' : '') +
+      (mode === 'online' ? '대국 중에 나가면 코인 ' + Store.QUIT_COINS + '과 숙련도 ' + Store.QUIT_XP + '이 깎여요. ' : '') +
       (skillsOn ? '돌이 6개 이상 놓이면 캐릭터 스킬을 쓸 수 있어요.' : '클래식은 스킬 없이 돌만 놓아요.');
     $('selBar').hidden = !sel;
     if (sel) $('selMsg').textContent = sel.skill.name + ' · ' + (sel.skill.steps[sel.chosen.length] || '대상을 고르세요');
   }
-  function refresh() { updateStatus(); updatePlayers(); updateSkills(); updateControls(); updateHintBar(); draw(); }
+  function refresh() { updateStatus(); updatePlayers(); updateSkills(); updateControls(); updateHintBar(); drawClock(); draw(); }
 
   // ---------- 스킬 대상 선택 ----------
   function pickSkill(s) {
@@ -1085,8 +1156,8 @@ var Engine = (function () {
   var S = 600, M = 0, G = 0, dpr = 1;
   function resize() {
     var w = document.documentElement.clientWidth, pad = w <= 480 ? 20 : 40;
-    var avail = Math.min(w - pad, window.innerHeight - 96, 760);
-    if (w > 900) avail = Math.min(w - 380, window.innerHeight - 96, 760);
+    var avail = Math.min(w - pad, window.innerHeight - 126, 760);
+    if (w > 900) avail = Math.min(w - 380, window.innerHeight - 126, 760);
     S = Math.max(Math.min(320, w - pad), Math.floor(avail));
     dpr = window.devicePixelRatio || 1;
     cv.width = S * dpr; cv.height = S * dpr; cv.style.width = S + 'px'; cv.style.height = S + 'px';
@@ -1287,6 +1358,11 @@ var Engine = (function () {
   seg('levelSeg', function (v) { // 두던 판은 그대로, 다음 AI 수부터 적용
     if (v !== AiLevel.get()) { AiLevel.set(v); toast('다음 수부터 적용돼요'); }
   });
+  seg('limitSeg', function (v) {
+    if (v === TurnLimit.get()) return;
+    TurnLimit.set(v);
+    if (mode === 'online' && net.ready) toast(net.host ? '다음 판부터 적용돼요' : '온라인에서는 방장이 정한 시간으로 둬요', 2200);
+  });
   seg('styleSeg', function (v) {
     var on = v === 'skill';
     if (on === skillsOn) return;
@@ -1298,7 +1374,7 @@ var Engine = (function () {
   // ---------- 온라인 대전 (WebRTC P2P · PeerJS) ----------
   // hello: 로드아웃 교환 → 방장이 start로 판을 확정 → acts: 전체 액션 목록 → 어긋나면 sync
   // 재시작 투표는 손님이 ballot을 보내고 방장이 집계해 vote로 알린다. 받은 값은 전부 검사한다.
-  var PROTO = 6, PREFIX = 'omok6-gg-room-';
+  var PROTO = 7, PREFIX = 'omok6-gg-room-';
   var net = { peer: null, conn: null, host: false, ready: false, myColor: 0, gid: 0, code: '', sentLo: null, peerLo: null, awaitStart: false, agreed: false, asked: null, wantMode: null };
   function onState(t) { $('onState').textContent = t; }
   function showRoom(on) { $('onLobby').hidden = on; $('onRoom').hidden = !on; }
@@ -1309,6 +1385,7 @@ var Engine = (function () {
     $('lobbyState').textContent = '연결 준비 중…';
     var s = document.createElement('script');
     s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+    s.integrity = 'sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR'; s.crossOrigin = 'anonymous'; // 파일이 바뀌면 실행하지 않는다
     s.onload = function () { if (mode === 'online') cb(); };
     s.onerror = function () { $('lobbyState').textContent = '연결 모듈을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'; };
     document.head.appendChild(s);
@@ -1330,6 +1407,7 @@ var Engine = (function () {
     c.on('data', function (m) { if (net.conn === c) onNet(m); });
     c.on('close', function () {
       if (net.conn !== c) return;
+      if (vote && vote.done && vote.prop.end) { var next = vote.prop.mode; closeVote(); endOnline(next); return; } // 합의로 끝낼 때 상대가 먼저 닫았다
       net.ready = false; sel = null;
       onState(net.host ? '상대가 나갔어요. 같은 코드로 다시 들어올 수 있어요.' : '상대가 나갔어요. 나가기 후 다시 참가해 주세요.');
       if (vote) cancelVote('상대 연결 끊김'); else { toast('상대 연결 끊김', 2600); refresh(); }
@@ -1342,25 +1420,25 @@ var Engine = (function () {
     net.myColor = net.myColor ? 3 - net.myColor : 1; // 새 판마다 흑백 교대
     net.gid++;
     var lo = {}; lo[net.myColor] = Skills.cleanLoadout(Store.loadout('main')); lo[3 - net.myColor] = net.peerLo;
-    netSend({ t: 'start', gid: net.gid, yourColor: 3 - net.myColor, skillsOn: on, loadouts: lo });
-    beginOnline(on, lo);
+    netSend({ t: 'start', gid: net.gid, yourColor: 3 - net.myColor, skillsOn: on, limit: TurnLimit.sec(), loadouts: lo });
+    beginOnline(on, lo, TurnLimit.sec());
   }
-  function beginOnline(on, lo) {
-    net.ready = true; net.awaitStart = false; net.agreed = false; net.asked = null;
+  function beginOnline(on, lo, limit) {
+    net.ready = true; net.resent = -1; net.awaitStart = false; net.agreed = false; net.asked = null;
     skillsOn = on;
     var me = net.myColor === 1 ? '흑 (먼저 둠)' : '백';
     onState('연결됨! 나는 ' + me + ' · 새 판마다 흑백이 바뀌어요');
     toast('대국 시작 · 나는 ' + me, 2000);
-    startGame({ loadouts: lo, skillsOn: on }, { 1: lo[1], 2: lo[2] });
+    startGame({ loadouts: lo, skillsOn: on, limit: limit }, { 1: lo[1], 2: lo[2] });
   }
   function onStart(m) {
     if (net.host || !net.helloed || !net.awaitStart) return;
     var c = net.myColor ? 3 - net.myColor : 2, raw = m.loadouts;
-    if (m.yourColor !== c || !Number.isInteger(m.gid) || typeof m.skillsOn !== 'boolean' || !raw || typeof raw !== 'object') { dropConn('상대와 게임 버전이 달라요.'); return; }
+    if (m.yourColor !== c || !Number.isInteger(m.gid) || typeof m.skillsOn !== 'boolean' || !TurnLimit.valid(m.limit) || !raw || typeof raw !== 'object') { dropConn('상대와 게임 버전이 달라요.'); return; }
     var lo = { 1: Skills.cleanLoadout(raw[1]), 2: Skills.cleanLoadout(raw[2]) };
     if (!same(lo[c], net.sentLo)) { dropConn('상대와 게임 버전이 달라요.'); return; }
     net.myColor = c; net.gid = m.gid;
-    beginOnline(m.skillsOn, lo);
+    beginOnline(m.skillsOn, lo, m.limit);
   }
 
   function cleanActions(a) {
@@ -1370,7 +1448,8 @@ var Engine = (function () {
     for (var i = 0; i < a.length; i++) {
       var x = a[i];
       if (!x || typeof x !== 'object') return null;
-      if (x.t === 'place' && isCell(x.p)) out.push({ t: 'place', p: x.p });
+      if (x.t === 'timeout') out.push({ t: 'timeout' });
+      else if (x.t === 'place' && isCell(x.p)) out.push({ t: 'place', p: x.p });
       else if (x.t === 'skill' && typeof x.skill === 'string' && x.skill.length <= 40 && Array.isArray(x.targets) && x.targets.length <= 10 && x.targets.every(isCell))
         out.push({ t: 'skill', skill: x.skill, targets: x.targets.slice() });
       else return null;
@@ -1398,13 +1477,11 @@ var Engine = (function () {
         var st = stepsBy(match, list, k, 3 - net.myColor);
         if (st) { st.forEach(function (r, i) { commit(list[k + i], r, false); }); return; }
       }
-      if (isSync && k === list.length && !match.over) { // 상대가 내 마지막 액션을 거부함
-        var base = Match.replay(opts, list);
-        if (base.ok && stepsBy(base.match, actions, k, net.myColor)) {
-          actions = list; match = base.match; sel = null; fx = []; revealAt = -1;
-          toast('상대와 판을 다시 맞췄어요', 2000); afterChange();
-          return;
-        }
+      if (isSync && k === list.length) { // 상대 판이 더 짧다. 내 기록은 규칙 검사를 통과했으니 무르지 않고 한 번만 다시 보낸다
+        if (net.resent === actions.length) { dropConn('상대와 판이 어긋나서 연결을 끊었어요.'); return; }
+        net.resent = actions.length;
+        netSend({ t: 'acts', gid: net.gid, actions: actions });
+        return;
       }
     }
     if (!isSync) netSend({ t: 'sync', gid: net.gid, actions: actions });
@@ -1460,7 +1537,37 @@ var Engine = (function () {
   $('hostBtn').onclick = hostRoom;
   $('joinBtn').onclick = joinRoom;
   $('codeIn').addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') joinRoom(); });
-  $('leaveBtn').onclick = function () { netLeave(); newLocalGame(); };
+
+  // ---------- 탈주 ----------
+  // 첫 수가 놓인 온라인 대국을 끝나기 전에 스스로 나가면 벌칙. 상대가 나갔거나 연결이 끊긴 경우(net.ready가 꺼짐)는 아니다.
+  var QUIT_KEY = 'omok.quit', leaveTimer = 0;
+  function quitting() { return mode === 'online' && net.ready && !match.over && actions.length > 0; }
+  function quitGame() { var l = looks[net.myColor], out = Store.penalize(l ? l.id : null); netLeave(); return out; }
+  function sayQuit(p) {
+    var t = (p.coins ? ' 코인 -' + p.coins : '') + (p.xp ? ' 숙련도 -' + p.xp : '');
+    toast('대국 중에 나가서 탈주로 처리됐어요.' + t, 4500);
+  }
+  function resetLeave() { clearTimeout(leaveTimer); leaveTimer = 0; $('leaveBtn').textContent = '나가기'; }
+  $('leaveBtn').onclick = function () {
+    if (quitting() && !leaveTimer) { // 한 번 더 눌러야 나간다
+      $('leaveBtn').textContent = '정말 나가기 (코인 -' + Store.QUIT_COINS + ', 숙련도 -' + Store.QUIT_XP + ')';
+      leaveTimer = setTimeout(resetLeave, 5000);
+      return;
+    }
+    resetLeave();
+    if (quitting()) sayQuit(quitGame()); else netLeave();
+    newLocalGame();
+  };
+  window.addEventListener('beforeunload', function (e) { if (quitting()) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('pagehide', function () { // 창을 닫거나 새로고침해도 같다. 다음에 열 때 알려 준다
+    if (!quitting()) return;
+    var p = quitGame();
+    try { localStorage.setItem(QUIT_KEY, JSON.stringify(p)); } catch (e) { /* 알림만 빠진다 */ }
+  });
+  function noticeQuit() {
+    try { var p = JSON.parse(localStorage.getItem(QUIT_KEY)); localStorage.removeItem(QUIT_KEY); if (p) sayQuit({ coins: Number(p.coins) || 0, xp: Number(p.xp) || 0 }); } catch (e) { /* 알림만 빠진다 */ }
+  }
+  window.addEventListener('pageshow', function (e) { if (e.persisted) { noticeQuit(); newLocalGame(); } });
 
   // ---------- 로비 ----------
   function openLobby() { cancelSel(); Lobby.open('home'); }
@@ -1489,6 +1596,7 @@ var Engine = (function () {
   loop();
   Account.onChange = function () { Lobby.refresh(); refresh(); };
   Lobby.open('home');
+  noticeQuit();
   Account.start();
 })();
 </script>

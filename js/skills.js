@@ -714,6 +714,11 @@
     if (!action || typeof action !== 'object') return no('알 수 없는 행동이에요');
     if (m.over) return no('이미 끝난 대국이에요');
     var c = m.turn, r, ev = [];
+    if (action.t === 'timeout') { // 차례인 쪽이 제한 시간을 넘겨 진다
+      r = copy(m);
+      r.over = true; r.winner = 3 - c;
+      return { ok: true, match: r, events: [{ type: 'timeout', p: -1, color: c }] };
+    }
     if (action.t === 'place') {
       var p = action.p;
       if (!isCell(p)) return no('판 밖의 칸이에요');
